@@ -5,7 +5,7 @@
 #
 #   ci-release.sh <owned-names-regex> <file>...
 #
-# Taken from gahingwoo/woa-rk3576 (.github/scripts/ci-release.sh, same
+# Taken from gahingwoo/woa-rockchip (.github/scripts/ci-release.sh, same
 # author, GPL-2.0-only); only the release notes differ. Assets the caller
 # does not own, and their lines in SHA256SUMS.txt, are kept.
 #
