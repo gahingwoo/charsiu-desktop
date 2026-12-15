@@ -25,7 +25,7 @@
 ## 运行环境
 
 - 装有 charsiu 的 RK3576 开发板。模型可以在“设置”、“模型文件”中下载。
-- Windows 11 arm64，装有 rknpu 驱动（[woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu)），或者 Linux arm64，使用主线的 rocket 驱动（Armbian 的 edge 内核已包含）。
+- Windows 11 arm64，装有 rknpu 驱动（[woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu)），或者 Linux arm64，使用主线的 rocket 驱动（Armbian 的 edge 内核已包含）。
 
 没有 NPU 驱动时，charsiu 用 CPU 回答，慢好几倍，程序会给出提示。
 
@@ -34,7 +34,7 @@
 Windows：
 
 1. 安装 charsiu。Maskrom Studio 会安装 RK3576 工具包（其中带有 charsiu：`%ProgramFiles%\RK3576\npu`，`charsiu` 命令在 Path 上）和本程序。没有工具包时，在 PowerShell 中安装，第一次以管理员身份运行，这样普通用户也能使用 NPU：
-   `irm https://raw.githubusercontent.com/gahingwoo/woa-rk3576-npu/main/win/charsiu-install.ps1 | iex`
+   `irm https://raw.githubusercontent.com/gahingwoo/woa-rockchip-npu/main/win/charsiu-install.ps1 | iex`
 2. 从[最新版本](https://github.com/gahingwoo/charsiu-desktop/releases/latest)运行 `charsiu-desktop_<版本>_arm64-setup.exe`，它安装到当前用户。
 
 两种安装之后都要重启一次，普通用户才能使用 NPU。在那之前程序用 CPU 回答，并提供“以管理员身份重新启动”。

@@ -62,7 +62,7 @@ Windows（泰山派 3M，Windows 11 23H2 arm64）：
 
 1. 安装 charsiu（README“安装”中的命令，或发布说明中指定的分支构建）。在新终端中检查 `charsiu "hello"`。
 2. 从 `charsiu-desktop-windows-arm64` 产物运行 `Charsiu Desktop_<版本>_arm64-setup.exe`。WebView2 是 Windows 11 自带的。
-3. 启动 Charsiu Desktop。页脚先显示“Loading the model”，然后“Ready · NPU in use, 2 cores”。回答时弹出框中显示端口、模型、“driver started”和每个核心的忙碌数据（需要已注册计数器，见 woa-rk3576-npu 的 docs/PERFCOUNTERS.md）。模型第一次启动约一分钟，之后几秒。
+3. 启动 Charsiu Desktop。页脚先显示“Loading the model”，然后“Ready · NPU in use, 2 cores”。回答时弹出框中显示端口、模型、“driver started”和每个核心的忙碌数据（需要已注册计数器，见 woa-rockchip-npu 的 docs/PERFCOUNTERS.md）。模型第一次启动约一分钟，之后几秒。
 4. 提问或点击欢迎提示。检查：输入指示器、回答流式出现、“停止”在一两个 token 内结束、复制和重新生成可用、代码块有自己的复制按钮、页脚显示 tokens/s（Llama 3.2 1B 实测 14 到 16）、每个回答下有首个 token 时间。如果 config.ini 指定了模型文件夹之外的模型（例如 `R:\npu\Llama-3.2-1B-Instruct-Q8_0.gguf`），“设置”、“模型”会把它列为配置中的模型。
 5. 对话：打开抽屉，新建对话，搜索、重命名、删除；重启程序后检查对话仍在。
 6. 模型：下载 smollm2-135m-q4（92 MB），观察进度，使用它，检查后端用它重启，然后删除。

@@ -92,7 +92,7 @@ export function channel<T>(on: (m: T) => void): TauriChannel<T> {
 }
 
 export const INSTALL = {
-  windows: 'irm https://raw.githubusercontent.com/gahingwoo/woa-rk3576-npu/main/win/charsiu-install.ps1 | iex',
+  windows: 'irm https://raw.githubusercontent.com/gahingwoo/woa-rockchip-npu/main/win/charsiu-install.ps1 | iex',
   linux: 'curl -fsSL https://raw.githubusercontent.com/gahingwoo/charsiu/stable/scripts/charsiu-install.sh | sh',
   armbian: 'sudo apt install charsiu',
 };

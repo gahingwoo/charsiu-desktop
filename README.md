@@ -30,7 +30,7 @@ app runs on Windows on Arm and on Linux.
 - An RK3576 board with charsiu installed. A model can be downloaded from
   Settings, Model files.
 - Windows 11 arm64 with the rknpu driver
-  ([woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu)), or Linux
+  ([woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu)), or Linux
   arm64 with the mainline rocket driver (Armbian's edge kernel has it).
 
 Without the NPU driver charsiu answers on the CPU, several times slower, and
@@ -44,7 +44,7 @@ Windows:
    (`%ProgramFiles%\RK3576\npu`, the `charsiu` command on the Path), and
    this app. Without them, from PowerShell, as administrator once so ordinary
    users may use the NPU:
-   `irm https://raw.githubusercontent.com/gahingwoo/woa-rk3576-npu/main/win/charsiu-install.ps1 | iex`
+   `irm https://raw.githubusercontent.com/gahingwoo/woa-rockchip-npu/main/win/charsiu-install.ps1 | iex`
 2. Run `charsiu-desktop_<version>_arm64-setup.exe` from the
    [latest release](https://github.com/gahingwoo/charsiu-desktop/releases/latest).
    It installs for the current user.

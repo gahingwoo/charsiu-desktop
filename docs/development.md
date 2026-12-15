@@ -126,7 +126,7 @@ Windows (TaishanPi 3M, Windows 11 23H2 arm64):
 3. Start Charsiu Desktop. The footnote shows "Loading the model", then
    "Ready · NPU in use, 2 cores". Its popover shows the port, the model,
    "driver started" and per-core busy figures while a reply is written (if
-   the counters are registered, see woa-rk3576-npu docs/PERFCOUNTERS.md).
+   the counters are registered, see woa-rockchip-npu docs/PERFCOUNTERS.md).
    First start of a model about a minute, later starts a few seconds.
 4. Ask something or click a welcome prompt. Check: typing indicator, the
    reply streams, Stop ends it within a token or two, Copy and Regenerate
