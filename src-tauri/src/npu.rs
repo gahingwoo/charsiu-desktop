@@ -456,11 +456,29 @@ mod tests {
     #[test]
     fn mcdm_engines_are_cores() {
         let e = vec![
-            ("pid_100_luid_0x00000000_0x0000C7F6_phys_0_eng_0_engtype_3D".to_string(), 40.0),
-            ("pid_200_luid_0x00000000_0x0000CC98_phys_0_eng_1_engtype_rk3588 npu core 1".to_string(), 3.0),
-            ("pid_100_luid_0x00000000_0x0000CC98_phys_0_eng_0_engtype_rk3588 npu core 0".to_string(), 6.5),
-            ("pid_200_luid_0x00000000_0x0000CC98_phys_0_eng_0_engtype_rk3588 npu core 0".to_string(), 1.5),
-            ("pid_100_luid_0x00000000_0x0000CC98_phys_0_eng_3_engtype_Copy".to_string(), 9.0),
+            (
+                "pid_100_luid_0x00000000_0x0000C7F6_phys_0_eng_0_engtype_3D".to_string(),
+                40.0,
+            ),
+            (
+                "pid_200_luid_0x00000000_0x0000CC98_phys_0_eng_1_engtype_rk3588 npu core 1"
+                    .to_string(),
+                3.0,
+            ),
+            (
+                "pid_100_luid_0x00000000_0x0000CC98_phys_0_eng_0_engtype_rk3588 npu core 0"
+                    .to_string(),
+                6.5,
+            ),
+            (
+                "pid_200_luid_0x00000000_0x0000CC98_phys_0_eng_0_engtype_rk3588 npu core 0"
+                    .to_string(),
+                1.5,
+            ),
+            (
+                "pid_100_luid_0x00000000_0x0000CC98_phys_0_eng_3_engtype_Copy".to_string(),
+                9.0,
+            ),
         ];
         let (cores, luid) = mcdm_cores(&e);
         assert_eq!(luid.as_deref(), Some("luid_0x00000000_0x0000CC98"));
@@ -472,7 +490,10 @@ mod tests {
 
     #[test]
     fn no_npu_engine_no_cores() {
-        let e = vec![("pid_1_luid_0x00000000_0x0000C7F6_phys_0_eng_0_engtype_3D".to_string(), 50.0)];
+        let e = vec![(
+            "pid_1_luid_0x00000000_0x0000C7F6_phys_0_eng_0_engtype_3D".to_string(),
+            50.0,
+        )];
         let (cores, luid) = mcdm_cores(&e);
         assert!(cores.is_empty());
         assert!(luid.is_none());
