@@ -79,7 +79,7 @@ export function npuWords(b: Snapshot, n: NpuStatus | null, t: T): string[] {
     else if (b.npu === 'off') parts.push(t('npu.off'));
   }
   if (n && n.platform === 'windows') {
-    if (n.device === 'started') parts.push(t('npu.winStarted'));
+    if (n.device === 'started') parts.push(t(n.driverModel === 'mcdm' ? 'npu.winStartedMcdm' : 'npu.winStarted'));
     else if (n.device === 'absent') parts.push(t('npu.winAbsent'));
     else if (n.device === 'problem') parts.push(t('npu.winProblem', { code: n.problem ?? '?' }));
     if (n.counters === 'ok') {

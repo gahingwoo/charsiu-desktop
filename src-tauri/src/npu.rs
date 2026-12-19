@@ -2,10 +2,15 @@
 //
 // What the NPU is doing, from what each OS lets an ordinary program read.
 //
-// Windows: the PnP state of ACPI\RKCP3576\0 (cfgmgr32), and rknpu.sys's
-// performance counters through PDH ("RK3576 NPU", one instance per core;
-// "RK3576 NPU Memory"). The counters exist only once their manifest has been
-// registered with lodctr, so their absence is a normal answer.
+// Windows: the PnP state of the NPU (cfgmgr32): ACPI\RKCP3576\0 on the
+// RK3576, ACPI\RKCP3588\0 on the RK3588. How busy it is, through PDH:
+// - rknpu.sys (KMDF, both SoCs): its counters, "RK3576 NPU" (one instance per
+//   core) and "RK3576 NPU Memory". They exist only once their manifest has
+//   been registered with lodctr, so their absence is a normal answer.
+// - rknpumcdm (the RK3588's MCDM driver, 24H2 and later): no counter set of
+//   its own; Windows counts its engines like a GPU's, "GPU Engine" instances
+//   whose engine type names the NPU ("..._engtype_rk3588 npu core 0"), and
+//   its memory as "GPU Adapter Memory" of that adapter.
 //
 // Linux: the rocket accel node, the module, each NPU core's runtime PM state
 // and the NPU rail.
@@ -37,6 +42,8 @@ pub struct NpuStatus {
     pub cores: Vec<Core>,
     /// Windows: "ok", "absent" (not registered)
     pub counters: String,
+    /// Windows: "kmdf" (rknpu.sys's counters), "mcdm" (rknpumcdm's engines)
+    pub driver_model: Option<String>,
     pub buffer_bytes: Option<f64>,
     /// Linux: the NPU rail's state
     pub rail: Option<String>,
@@ -94,7 +101,11 @@ pub fn status() -> NpuStatus {
         platform: "windows".into(),
         ..Default::default()
     };
-    match win::devnode("ACPI\\RKCP3576\\0") {
+    let dev = match win::devnode("ACPI\\RKCP3576\\0") {
+        win::Dev::Absent => win::devnode("ACPI\\RKCP3588\\0"),
+        d => d,
+    };
+    match dev {
         win::Dev::Absent => s.device = "absent".into(),
         win::Dev::Started => s.device = "started".into(),
         win::Dev::Problem(p) => {
@@ -103,10 +114,11 @@ pub fn status() -> NpuStatus {
         }
     }
     match win::counters() {
-        Some((cores, bytes)) => {
+        Some((cores, bytes, model)) => {
             s.counters = "ok".into();
             s.cores = cores;
             s.buffer_bytes = bytes;
+            s.driver_model = Some(model.into());
         }
         None => s.counters = "absent".into(),
     }
@@ -121,6 +133,57 @@ pub fn status() -> NpuStatus {
         counters: "n/a".into(),
         ..Default::default()
     }
+}
+
+/// "luid_0x00000000_0x0000CC98" out of a GPU Engine or GPU Adapter Memory
+/// instance name.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn luid_of(inst: &str) -> Option<&str> {
+    let i = inst.find("luid_")?;
+    let rest = &inst[i..];
+    let end = rest.find("_phys_")?;
+    Some(&rest[..end])
+}
+
+/// rknpumcdm's cores out of "GPU Engine(*)\Utilization Percentage": the
+/// instances whose engine type names an NPU, summed over processes per engine
+/// as Task Manager does, named "core0" from "rk3588 npu core 0"; and that
+/// adapter's LUID. No such engine: no cores and no LUID.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn mcdm_cores(engines: &[(String, f64)]) -> (Vec<Core>, Option<String>) {
+    let mut cores: Vec<Core> = Vec::new();
+    let mut luid = None;
+    for (inst, v) in engines {
+        let Some(et) = inst.find("_engtype_") else {
+            continue;
+        };
+        let ty = inst[et + "_engtype_".len()..].to_ascii_lowercase();
+        if !ty.contains("npu") {
+            continue;
+        }
+        let name = match ty.find("core") {
+            Some(c) => ty[c..].replace(' ', ""),
+            None => ty.clone(),
+        };
+        if luid.is_none() {
+            luid = luid_of(inst).map(str::to_string);
+        }
+        match cores.iter_mut().find(|c| c.name == name) {
+            Some(c) => *c.busy.get_or_insert(0.0) += *v,
+            None => cores.push(Core {
+                name,
+                busy: Some(*v),
+                ..Default::default()
+            }),
+        }
+    }
+    for c in &mut cores {
+        if let Some(b) = c.busy.as_mut() {
+            *b = b.min(100.0);
+        }
+    }
+    cores.sort_by(|a, b| a.name.cmp(&b.name));
+    (cores, luid)
 }
 
 #[cfg(windows)]
@@ -223,9 +286,13 @@ mod win {
 
     struct Query {
         q: PdhHandle,
-        busy: PdhHandle,
-        jobs: PdhHandle,
-        bytes: PdhHandle,
+        /// rknpu.sys's counters, when registered
+        busy: Option<PdhHandle>,
+        jobs: Option<PdhHandle>,
+        bytes: Option<PdhHandle>,
+        /// every adapter's engines and memory, for rknpumcdm
+        engines: Option<PdhHandle>,
+        shared: Option<PdhHandle>,
     }
 
     impl Drop for Query {
@@ -257,21 +324,21 @@ mod win {
             let busy = add("\\RK3576 NPU(*)\\% Busy Time");
             let jobs = add("\\RK3576 NPU(*)\\Jobs/sec");
             let bytes = add("\\RK3576 NPU Memory\\Buffer Bytes");
-            match (busy, jobs, bytes) {
-                (Some(busy), Some(jobs), Some(bytes)) => {
-                    PdhCollectQueryData(q);
-                    Some(Query {
-                        q,
-                        busy,
-                        jobs,
-                        bytes,
-                    })
-                }
-                _ => {
-                    PdhCloseQuery(q);
-                    None
-                }
+            let engines = add("\\GPU Engine(*)\\Utilization Percentage");
+            let shared = add("\\GPU Adapter Memory(*)\\Shared Usage");
+            if busy.is_none() && engines.is_none() {
+                PdhCloseQuery(q);
+                return None;
             }
+            PdhCollectQueryData(q);
+            Some(Query {
+                q,
+                busy,
+                jobs,
+                bytes,
+                engines,
+                shared,
+            })
         }
     }
 
@@ -318,7 +385,10 @@ mod win {
         out
     }
 
-    pub fn counters() -> Option<(Vec<Core>, Option<f64>)> {
+    /// The cores, the NPU's buffer bytes, and which driver model they came
+    /// from: rknpu.sys's counters when they have instances, else rknpumcdm's
+    /// engines.
+    pub fn counters() -> Option<(Vec<Core>, Option<f64>, &'static str)> {
         let mut g = QUERY.lock().unwrap();
         if g.is_none() {
             *g = open();
@@ -329,28 +399,43 @@ mod win {
             *g = None;
             return None;
         }
-        let busy = array(q.busy);
-        let jobs = array(q.jobs);
-        let cores = busy
-            .iter()
-            .map(|(n, b)| Core {
-                name: n.clone(),
-                busy: Some(*b),
-                jobs_per_sec: jobs.iter().find(|(m, _)| m == n).map(|(_, j)| *j),
-                state: None,
-            })
-            .collect();
-        let mut v = FmtValue {
-            cstatus: 0,
-            value: 0.0,
-        };
-        let mut kind = 0u32;
-        // SAFETY: valid out pointers
-        let bytes =
-            (unsafe { PdhGetFormattedCounterValue(q.bytes, PDH_FMT_DOUBLE, &mut kind, &mut v) }
-                == ERROR_SUCCESS)
-                .then_some(v.value);
-        Some((cores, bytes))
+        if let Some(busy) = q.busy {
+            let busy = array(busy);
+            if !busy.is_empty() {
+                let jobs = q.jobs.map(array).unwrap_or_default();
+                let cores = busy
+                    .iter()
+                    .map(|(n, b)| Core {
+                        name: n.clone(),
+                        busy: Some(*b),
+                        jobs_per_sec: jobs.iter().find(|(m, _)| m == n).map(|(_, j)| *j),
+                        state: None,
+                    })
+                    .collect();
+                let bytes = q.bytes.and_then(|h| {
+                    let mut v = FmtValue {
+                        cstatus: 0,
+                        value: 0.0,
+                    };
+                    let mut kind = 0u32;
+                    // SAFETY: valid out pointers
+                    (unsafe { PdhGetFormattedCounterValue(h, PDH_FMT_DOUBLE, &mut kind, &mut v) }
+                        == ERROR_SUCCESS)
+                        .then_some(v.value)
+                });
+                return Some((cores, bytes, "kmdf"));
+            }
+        }
+        let (cores, luid) = super::mcdm_cores(&array(q.engines?));
+        let luid = luid?;
+        let bytes = q.shared.map(|h| {
+            array(h)
+                .iter()
+                .filter(|(n, _)| super::luid_of(n) == Some(luid.as_str()))
+                .map(|(_, v)| *v)
+                .sum()
+        });
+        Some((cores, bytes, "mcdm"))
     }
 
     #[cfg(test)]
@@ -361,5 +446,35 @@ mod win {
             // 16-byte PDH_FMT_COUNTERVALUE
             assert_eq!(std::mem::size_of::<super::FmtItem>(), 24);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mcdm_engines_are_cores() {
+        let e = vec![
+            ("pid_100_luid_0x00000000_0x0000C7F6_phys_0_eng_0_engtype_3D".to_string(), 40.0),
+            ("pid_200_luid_0x00000000_0x0000CC98_phys_0_eng_1_engtype_rk3588 npu core 1".to_string(), 3.0),
+            ("pid_100_luid_0x00000000_0x0000CC98_phys_0_eng_0_engtype_rk3588 npu core 0".to_string(), 6.5),
+            ("pid_200_luid_0x00000000_0x0000CC98_phys_0_eng_0_engtype_rk3588 npu core 0".to_string(), 1.5),
+            ("pid_100_luid_0x00000000_0x0000CC98_phys_0_eng_3_engtype_Copy".to_string(), 9.0),
+        ];
+        let (cores, luid) = mcdm_cores(&e);
+        assert_eq!(luid.as_deref(), Some("luid_0x00000000_0x0000CC98"));
+        let names: Vec<_> = cores.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["core0", "core1"]);
+        assert_eq!(cores[0].busy, Some(8.0));
+        assert_eq!(cores[1].busy, Some(3.0));
+    }
+
+    #[test]
+    fn no_npu_engine_no_cores() {
+        let e = vec![("pid_1_luid_0x00000000_0x0000C7F6_phys_0_eng_0_engtype_3D".to_string(), 50.0)];
+        let (cores, luid) = mcdm_cores(&e);
+        assert!(cores.is_empty());
+        assert!(luid.is_none());
     }
 }

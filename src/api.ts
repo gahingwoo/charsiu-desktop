@@ -40,6 +40,8 @@ export interface NpuStatus {
   driverLoaded?: boolean | null;
   cores: Core[];
   counters: string;
+  /** Windows: 'kmdf' (rknpu.sys's counters) or 'mcdm' (rknpumcdm's engines) */
+  driverModel?: string | null;
   bufferBytes?: number | null;
   rail?: string | null;
 }

@@ -3,7 +3,7 @@
 [简体中文](README.zh-CN.md)
 
 A chat window for [charsiu](https://github.com/gahingwoo/charsiu), the LLM
-runtime for the RK3576 NPU. The model runs on the board, conversations stay
+runtime for the Rockchip NPU (RK3576, RK3588). The model runs on the board, conversations stay
 on the board, and no network is needed once a model is downloaded. The same
 app runs on Windows on Arm and on Linux.
 
@@ -27,10 +27,11 @@ app runs on Windows on Arm and on Linux.
 
 ## Requirements
 
-- An RK3576 board with charsiu installed. A model can be downloaded from
+- An RK3576 or RK3588 board with charsiu installed. A model can be downloaded from
   Settings, Model files.
-- Windows 11 arm64 with the rknpu driver
-  ([woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu)), or Linux
+- Windows 11 arm64 with the NPU driver
+  ([woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu): rknpu,
+  or rknpumcdm on an RK3588 with 24H2 or later), or Linux
   arm64 with the mainline rocket driver (Armbian's edge kernel has it).
 
 Without the NPU driver charsiu answers on the CPU, several times slower, and

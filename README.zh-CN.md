@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-[charsiu](https://github.com/gahingwoo/charsiu) 的聊天窗口。charsiu 是在 RK3576 NPU 上运行大模型的运行时。模型在开发板上运行，对话保存在开发板上，模型下载好之后不需要联网。同一个程序可在 Windows on Arm 和 Linux 上运行。
+[charsiu](https://github.com/gahingwoo/charsiu) 的聊天窗口。charsiu 是在 Rockchip NPU（RK3576、RK3588）上运行大模型的运行时。模型在开发板上运行，对话保存在开发板上，模型下载好之后不需要联网。同一个程序可在 Windows on Arm 和 Linux 上运行。
 
 ![提问、流式回答、复制回答、导出为 Markdown 和对话历史](https://github.com/gahingwoo/charsiu-desktop/raw/readme-media/demo-zh-CN.gif)
 
@@ -24,8 +24,8 @@
 
 ## 运行环境
 
-- 装有 charsiu 的 RK3576 开发板。模型可以在“设置”、“模型文件”中下载。
-- Windows 11 arm64，装有 rknpu 驱动（[woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu)），或者 Linux arm64，使用主线的 rocket 驱动（Armbian 的 edge 内核已包含）。
+- 装有 charsiu 的 RK3576 或 RK3588 开发板。模型可以在“设置”、“模型文件”中下载。
+- Windows 11 arm64，装有 NPU 驱动（[woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu)：rknpu，RK3588 上 24H2 及以后为 rknpumcdm），或者 Linux arm64，使用主线的 rocket 驱动（Armbian 的 edge 内核已包含）。
 
 没有 NPU 驱动时，charsiu 用 CPU 回答，慢好几倍，程序会给出提示。
 
