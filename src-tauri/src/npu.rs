@@ -125,6 +125,18 @@ pub fn status() -> NpuStatus {
     s
 }
 
+/// The firmware publishes an RK3588 NPU (ACPI\RKCP3588), with or without a
+/// working driver.
+#[cfg(windows)]
+pub fn is_rk3588() -> bool {
+    !matches!(win::devnode("ACPI\\RKCP3588\\0"), win::Dev::Absent)
+}
+
+#[cfg(not(windows))]
+pub fn is_rk3588() -> bool {
+    false
+}
+
 #[cfg(not(any(windows, target_os = "linux")))]
 pub fn status() -> NpuStatus {
     NpuStatus {

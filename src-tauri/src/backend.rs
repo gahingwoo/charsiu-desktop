@@ -129,6 +129,15 @@ impl Backend {
         if let Some(m) = &model {
             c.env("CHARSIU_MODEL", m);
         }
+        // charsiu's Windows front door (woa-rockchip-npu 816c731) sets the
+        // RK3576's int4 default, CHARSIU_NPU_W4V=1, on every board; the RK3588
+        // backend then refuses the NPU ("int4 needs CHARSIU_NPU3588_W4=1")
+        // and answers on the CPU. Until the front door picks per SoC, ask
+        // for w8a8 on an RK3588 unless the user chose otherwise.
+        if crate::npu::is_rk3588() && std::env::var_os("CHARSIU_NPU_W4V").is_none() {
+            c.env("CHARSIU_NPU_W4V", "0");
+            push_log(&mut g.log, "RK3588: CHARSIU_NPU_W4V=0 (w8a8 on the NPU)".into());
+        }
         push_log(
             &mut g.log,
             format!("$ {} serve --host 127.0.0.1 --port 0", front.display()),
