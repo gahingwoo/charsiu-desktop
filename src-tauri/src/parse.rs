@@ -48,6 +48,16 @@ pub fn classify(line: &str) -> Option<Line> {
     if l.contains("no NPU; staying on the CPU") {
         return Some(Line::NpuOff);
     }
+    // charsiu's RK3588 backend says it in its own words:
+    // `charsiu: rk3588 NPU open: w8a8, ..., 1 core (CHARSIU_NPU3588_CORES), ...`
+    // `charsiu: rk3588 NPU not used -- int4 ... needs CHARSIU_NPU3588_W4=1 ...`
+    if l.contains("rk3588 NPU not used") {
+        return Some(Line::NpuOff);
+    }
+    if l.contains("rk3588 NPU open:") {
+        let devices = number_before(l, " core").unwrap_or(1);
+        return Some(Line::NpuOn { devices });
+    }
     if l.starts_with("charsiu NPU: weights are") {
         if let Some(n) = number_before(l, " devices") {
             return Some(Line::NpuOn { devices: n });
@@ -306,6 +316,27 @@ mod tests {
         );
         assert_eq!(parse_ready("ready on http://0.0.0.0:0  (x)"), None);
         assert_eq!(parse_ready("ready on http://host:80"), None);
+    }
+
+    #[test]
+    fn rk3588_npu_lines() {
+        assert_eq!(
+            classify("charsiu: rk3588 NPU open: w8a8, int32 out, K sliced at 1024 on the host, 1 core (CHARSIU_NPU3588_CORES), one fd and one job a core a call"),
+            Some(Line::NpuOn { devices: 1 })
+        );
+        assert_eq!(
+            classify("charsiu: rk3588 NPU open: w8a8, int32 out, K sliced at 1024 on the host, 3 cores (CHARSIU_NPU3588_CORES)"),
+            Some(Line::NpuOn { devices: 3 })
+        );
+        assert_eq!(
+            classify("charsiu: rk3588 NPU not used -- int4 (CHARSIU_NPU_W4/W4V) needs CHARSIU_NPU3588_W4=1 on this backend; CHARSIU_NPU_W4V=0 runs w8a8; staying on the CPU"),
+            Some(Line::NpuOff)
+        );
+        // the load summary is neither a staging count nor a heartbeat
+        assert_eq!(
+            classify("charsiu: rk3588 NPU staged at load: 197 of 197 tensors packed in 1394 ms (quantise 394, pack 1000)"),
+            None
+        );
     }
 
     #[test]
