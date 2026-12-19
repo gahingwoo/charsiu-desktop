@@ -136,7 +136,10 @@ impl Backend {
         // for w8a8 on an RK3588 unless the user chose otherwise.
         if crate::npu::is_rk3588() && std::env::var_os("CHARSIU_NPU_W4V").is_none() {
             c.env("CHARSIU_NPU_W4V", "0");
-            push_log(&mut g.log, "RK3588: CHARSIU_NPU_W4V=0 (w8a8 on the NPU)".into());
+            push_log(
+                &mut g.log,
+                "RK3588: CHARSIU_NPU_W4V=0 (w8a8 on the NPU)".into(),
+            );
         }
         push_log(
             &mut g.log,
