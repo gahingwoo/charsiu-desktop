@@ -97,6 +97,7 @@ await shot('models-added-light-en', { then: addModel });
 await shot('loading-light-en', { scene: 'loading' });
 await shot('calibrating-light-zh', { scene: 'calibrating', lang: 'zh-CN' });
 await shot('calibrating-light-en', { scene: 'calibrating' });
+await shot('memory-light-zh', { scene: 'memory', lang: 'zh-CN' });
 await shot('better-model-light-zh', { scene: 'poor', lang: 'zh-CN' });
 await shot('no-table-cpu-light-zh', { scene: 'cpu', lang: 'zh-CN' });
 await shot('failed-light-zh', { scene: 'failed', lang: 'zh-CN' });

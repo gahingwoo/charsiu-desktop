@@ -32,6 +32,10 @@ pub enum Line {
     /// the model answers poorly with int4 weights; this name in charsiu's
     /// list is the same model and does not
     Better(String),
+    /// what charsiu's memory plan does with a model too big for the free
+    /// memory: "cpu", "layers" (some of them on the CPU), or "worse" (all on
+    /// the NPU, at a lower quality)
+    Memory(&'static str),
     /// the front door found no model to serve
     NoModel,
     /// the model the front door was given is not on disk
@@ -87,6 +91,9 @@ pub fn classify(line: &str) -> Option<Line> {
     if let Some(ev) = step_table(l) {
         return Some(ev);
     }
+    if let Some(how) = memory_plan(l) {
+        return Some(Line::Memory(how));
+    }
     if l.contains("no model set") {
         return Some(Line::NoModel);
     }
@@ -97,6 +104,35 @@ pub fn classify(line: &str) -> Option<Line> {
         || (l.contains("cannot find") && l.contains("charsiu_serve"))
     {
         return Some(Line::NotBuilt);
+    }
+    None
+}
+
+/// charsiu's memory plan (its src/membudget.c), in the plain sentence or in the
+/// technical line.
+fn memory_plan(l: &str) -> Option<&'static str> {
+    if l.contains("too big for the NPU here") {
+        return Some(if l.contains("so it runs on the CPU") {
+            "cpu"
+        } else {
+            "layers"
+        });
+    }
+    if l.contains("so its answers may be worse") || l.contains("no room for eight-bit") {
+        return Some("worse");
+    }
+    if l.contains("charsiu: memory:") {
+        if l.contains("so it runs on the CPU") {
+            return Some("cpu");
+        }
+        if l.contains("layers on the CPU") {
+            return Some("layers");
+        }
+    }
+    if l.contains("the rest of the model stays on the CPU")
+        || l.contains("the rest stays on the CPU")
+    {
+        return Some("layers");
     }
     None
 }
@@ -495,6 +531,31 @@ mod tests {
         );
         assert_eq!(
             classify("charsiu: int4 steps chosen by calibration (C:/m/x.gguf.aclip)"),
+            None
+        );
+    }
+
+    #[test]
+    fn memory_plan_lines() {
+        let m = |s| Some(Line::Memory(s));
+        assert_eq!(
+            classify("charsiu: this model is too big for the NPU here (needs 1.9 GB, 1.2 GB free), so it runs on the CPU, which is much slower. Run with --details to see why."),
+            m("cpu")
+        );
+        assert_eq!(
+            classify("charsiu: this model is too big for the NPU here (needs 1.9 GB, 1.2 GB free): 9 of its 28 layers run on the NPU and the rest on the CPU, which is slower."),
+            m("layers")
+        );
+        assert_eq!(
+            classify("charsiu: memory: int4 at -c 2048 (rk3576) needs 1900 MB on the NPU and 1500 MB is available (1244 after the margin): the output head and layers 0-8 of 28 on the NPU, the other 19 layers on the CPU (1200 MB), host copies dropped; CHARSIU_MEM_BUDGET=0 to stage it all"),
+            m("layers")
+        );
+        assert_eq!(
+            classify("charsiu: there is not enough free memory for this model at its better quality, so its answers may be worse; -c 768 avoids that."),
+            m("worse")
+        );
+        assert_eq!(
+            classify("charsiu: memory: int4 at -c 2048 (rk3576) needs 1200 MB, 3000 MB available (2744 after the margin): all on the NPU"),
             None
         );
     }

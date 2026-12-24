@@ -490,6 +490,16 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
           <p>{backend.better ? t('noTable.better', { name: backend.better }) : t(`noTable.${backend.noTable}Body`)}</p>
         </ChatbotAlert>,
       );
+    } else if (backend.memory === 'cpu' || backend.memory === 'layers' || backend.memory === 'worse') {
+      notices.push(
+        <ChatbotAlert key="n" variant="warning" title={t(`memory.${backend.memory}`)}
+          actionLinks={[
+            <AlertActionLink key="models" onClick={() => setDialog('models')}>{t('problem.openModels')}</AlertActionLink>,
+            <AlertActionLink key="log" onClick={() => setDialog('log')}>{t('common.showLog')}</AlertActionLink>,
+          ]}>
+          <p>{t('memory.body')}</p>
+        </ChatbotAlert>,
+      );
     } else if (backend.npuProblem === 'driver' || (backend.npu === 'off' && win && backend.state === 'ready')) {
       notices.push(
         <ChatbotAlert key="n" variant="warning" title={t('problem.driverWin')}

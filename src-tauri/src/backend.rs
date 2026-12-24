@@ -37,6 +37,9 @@ pub struct Snapshot {
     pub calibrating: Option<(u32, u32)>,
     /// the model has no such table and runs on "int8", "cpu" or "plain" int4
     pub no_table: Option<String>,
+    /// the free memory made charsiu run it on the "cpu", some "layers" there,
+    /// or at "worse" quality
+    pub memory: Option<String>,
     /// a model in charsiu's list that is this one and better at int4
     pub better: Option<String>,
     /// why the backend failed: "not_installed", "no_model", "model_missing",
@@ -351,6 +354,19 @@ pub fn apply(s: &mut Snapshot, ev: Line) -> Option<u16> {
                 s.npu = "off".into();
             }
         }
+        Line::Memory(how) => {
+            // the CPU alone outranks the rest, layers outrank quality
+            let keep = matches!(
+                (s.memory.as_deref(), how),
+                (Some("cpu"), _) | (Some("layers"), "worse")
+            );
+            if !keep {
+                s.memory = Some(how.into());
+            }
+            if how == "cpu" {
+                s.npu = "off".into();
+            }
+        }
         Line::Better(name) => s.better = Some(name),
         Line::NpuOff => s.npu = "off".into(),
         Line::AdminNeeded => s.npu_problem = Some("admin".into()),
@@ -446,6 +462,22 @@ mod tests {
         );
         assert_eq!(s.no_table.as_deref(), Some("cpu"));
         assert_eq!(s.npu, "off");
+    }
+
+    #[test]
+    fn too_little_memory_is_not_a_missing_driver() {
+        let mut s = starting();
+        feed(
+            &mut s,
+            &[
+                "charsiu: there is not enough free memory for this model at its better quality, so its answers may be worse.",
+                "charsiu: this model is too big for the NPU here (needs 1.9 GB, 700 MB free), so it runs on the CPU, which is much slower.",
+                "charsiu_serve: ready on http://127.0.0.1:40000  (model m.gguf, ctx 2048)",
+            ],
+        );
+        assert_eq!(s.memory.as_deref(), Some("cpu"));
+        assert_eq!(s.npu, "off");
+        assert_eq!(s.npu_problem, None);
     }
 
     #[test]

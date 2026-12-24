@@ -21,6 +21,8 @@ export interface Snapshot {
   calibrating?: [number, number] | null;
   /** the model has no such table and runs on int8, cpu or plain (int4 without one) */
   noTable?: string | null;
+  /** too little free memory: it runs on the cpu, some layers there, or at worse quality */
+  memory?: string | null;
   /** a model in charsiu's list that is this one and better at int4 */
   better?: string | null;
   /** not_installed, no_model, model_missing, not_built, exited, spawn */
