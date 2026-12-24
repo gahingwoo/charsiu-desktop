@@ -32,6 +32,13 @@ pub struct Snapshot {
     pub devices: Option<u32>,
     /// why the NPU is not used: "admin", "driver"
     pub npu_problem: Option<String>,
+    /// charsiu is making the model's int4 step table: tokens read and how
+    /// many, 0 of 0 when there is no count
+    pub calibrating: Option<(u32, u32)>,
+    /// the model has no such table and runs on "int8", "cpu" or "plain" int4
+    pub no_table: Option<String>,
+    /// a model in charsiu's list that is this one and better at int4
+    pub better: Option<String>,
     /// why the backend failed: "not_installed", "no_model", "model_missing",
     /// "not_built", "exited", "spawn"
     pub problem: Option<String>,
@@ -299,6 +306,7 @@ pub fn apply(s: &mut Snapshot, ev: Line) -> Option<u16> {
         Line::Ready { port, .. } => {
             s.state = "ready".into();
             s.port = Some(port);
+            s.calibrating = None;
             if let Some(t) = s.total {
                 s.staged = Some(t);
             }
@@ -330,6 +338,20 @@ pub fn apply(s: &mut Snapshot, ev: Line) -> Option<u16> {
             s.npu = "on".into();
             s.devices = Some(devices);
         }
+        Line::Calibrating { done, total } => {
+            if !ready {
+                s.state = "loading".into();
+            }
+            s.calibrating = Some((done, total));
+        }
+        Line::NoTable(runs) => {
+            s.calibrating = None;
+            s.no_table = (!runs.is_empty()).then(|| runs.to_string());
+            if runs == "cpu" {
+                s.npu = "off".into();
+            }
+        }
+        Line::Better(name) => s.better = Some(name),
         Line::NpuOff => s.npu = "off".into(),
         Line::AdminNeeded => s.npu_problem = Some("admin".into()),
         Line::DriverMissing => s.npu_problem = Some("driver".into()),
@@ -390,6 +412,40 @@ mod tests {
         assert_eq!(s.state, "ready");
         assert_eq!(s.port, Some(40000));
         assert_eq!(s.staged, Some(112));
+    }
+
+    #[test]
+    fn a_step_table_is_made_then_the_model_loads() {
+        let mut s = starting();
+        feed(
+            &mut s,
+            &[
+                "charsiu: q.gguf has no int4 step table; making one now, once.",
+                "  reading calibration text: 128/399 tokens ",
+            ],
+        );
+        assert_eq!(s.state, "loading");
+        assert_eq!(s.calibrating, Some((128, 399)));
+        feed(
+            &mut s,
+            &["charsiu: int4 steps calibrated in 511.0 s", "staging 197"],
+        );
+        assert_eq!(s.calibrating, None);
+        assert_eq!(s.no_table, None);
+    }
+
+    #[test]
+    fn no_table_and_no_memory_is_the_cpu() {
+        let mut s = starting();
+        feed(
+            &mut s,
+            &[
+                "charsiu: no int4 step table, and int8 weights take about 2361 MB; 1800 MB are free: this model runs on the CPU",
+                "charsiu_serve: ready on http://127.0.0.1:40000  (model m.gguf, ctx 2048)",
+            ],
+        );
+        assert_eq!(s.no_table.as_deref(), Some("cpu"));
+        assert_eq!(s.npu, "off");
     }
 
     #[test]

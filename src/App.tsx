@@ -68,6 +68,7 @@ export const modelName = (p: string) => base(p).replace(/\.gguf$/i, '');
 
 export function stateText(b: Snapshot, t: T): string {
   if (b.state === 'loading' && b.port) return t('state.ready');
+  if (b.calibrating) return b.calibrating[1] ? t('state.calibratingN', { n: b.calibrating[0], total: b.calibrating[1] }) : t('state.calibrating');
   if (b.state === 'loading' && b.total) return t('state.loadingN', { n: b.staged || 0, total: b.total });
   return t(`state.${b.state || 'stopped'}`);
 }
@@ -478,6 +479,17 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
         ? [<AlertActionLink key="admin" onClick={() => { invoke('relaunch_as_admin').catch((e) => console.error('relaunch_as_admin', e)); }}>{t('problem.restartAdmin')}</AlertActionLink>]
         : [];
       notices.push(<ChatbotAlert key="n" variant="warning" title={t('problem.adminNeeded')} actionLinks={elevate}><p>{t('problem.adminNeededBody')}</p>{code(INSTALL.windows)}</ChatbotAlert>);
+    } else if (backend.noTable === 'int8' || backend.noTable === 'cpu' || backend.noTable === 'plain') {
+      // no int4 step table for this model: what runs instead, and why
+      notices.push(
+        <ChatbotAlert key="n" variant={backend.noTable === 'int8' ? 'info' : 'warning'} title={t(`noTable.${backend.noTable}`)}
+          actionLinks={[
+            <AlertActionLink key="models" onClick={() => setDialog('models')}>{t('problem.openModels')}</AlertActionLink>,
+            <AlertActionLink key="log" onClick={() => setDialog('log')}>{t('common.showLog')}</AlertActionLink>,
+          ]}>
+          <p>{backend.better ? t('noTable.better', { name: backend.better }) : t(`noTable.${backend.noTable}Body`)}</p>
+        </ChatbotAlert>,
+      );
     } else if (backend.npuProblem === 'driver' || (backend.npu === 'off' && win && backend.state === 'ready')) {
       notices.push(
         <ChatbotAlert key="n" variant="warning" title={t('problem.driverWin')}
@@ -496,7 +508,19 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
   }
 
   if (backend.state === 'starting' || backend.state === 'loading') {
-    if (!serving) {
+    if (!serving && backend.calibrating) {
+      const [done, total] = backend.calibrating;
+      notices.push(
+        <ChatbotAlert key="loading" variant="info" title={t('calibrating.title')}
+          actionLinks={[<AlertActionLink key="stop" onClick={() => { invoke('backend_stop').catch((e) => console.error('backend_stop', e)); }}>{t('calibrating.stop')}</AlertActionLink>]}>
+          <p>{t('calibrating.body')}</p>
+          {total > 0 ? (
+            <Progress value={Math.round((100 * done) / total)} size={ProgressSize.sm} measureLocation={ProgressMeasureLocation.outside}
+              aria-label={stateText(backend, t)} />
+          ) : <p>{t('calibrating.search')}</p>}
+        </ChatbotAlert>,
+      );
+    } else if (!serving) {
       notices.push(
         <ChatbotAlert key="loading" variant="info" title={t('state.loadingTitle')}>
           <p>{t('loading.body')}</p>

@@ -17,6 +17,12 @@ export interface Snapshot {
   devices?: number | null;
   /** why the NPU is not used: admin, driver */
   npuProblem?: string | null;
+  /** charsiu makes the model's int4 step table: tokens read, of how many (0 of 0: no count) */
+  calibrating?: [number, number] | null;
+  /** the model has no such table and runs on int8, cpu or plain (int4 without one) */
+  noTable?: string | null;
+  /** a model in charsiu's list that is this one and better at int4 */
+  better?: string | null;
   /** not_installed, no_model, model_missing, not_built, exited, spawn */
   problem?: string | null;
   detail?: string | null;
@@ -31,7 +37,7 @@ export type ChatEvent =
 export interface ZooRow { name: string; repo: string; file: string; mmproj: string; mb: number; totalMb: number; note: string; installed: boolean }
 export interface Installed { file: string; path: string; bytes: number; system: boolean }
 export interface Models { dir: string; sysdir?: string | null; current?: string | null; zoo: ZooRow[]; installed: Installed[] }
-export interface PullStatus { name: string; state: 'idle' | 'running' | 'done' | 'failed' | 'cancelled' | string; bytes: number; total: number; message?: string | null; source?: string | null; problem?: 'no_source' | 'stopped' | string | null }
+export interface PullStatus { name: string; state: 'idle' | 'running' | 'done' | 'failed' | 'cancelled' | string; bytes: number; total: number; message?: string | null; source?: string | null; noTable?: boolean; problem?: 'no_source' | 'stopped' | string | null }
 export interface Core { name: string; state?: string | null; busy?: number | null; jobsPerSec?: number | null }
 export interface NpuStatus {
   platform: 'windows' | 'linux' | string;

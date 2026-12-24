@@ -21,6 +21,17 @@ pub enum Line {
     AdminNeeded,
     /// the NPU device is not there (Windows error 2, or the Linux node)
     DriverMissing,
+    /// charsiu makes the model's int4 step table, once and for minutes:
+    /// tokens of the calibration text read, of how many; 0 of 0 at the start
+    /// and in the second half, which has no count
+    Calibrating { done: u32, total: u32 },
+    /// what runs a model that has no int4 step table: "int8", "cpu", or
+    /// "plain" (int4 without one, because the user asked for it); "" when
+    /// the table is there after all
+    NoTable(&'static str),
+    /// the model answers poorly with int4 weights; this name in charsiu's
+    /// list is the same model and does not
+    Better(String),
     /// the front door found no model to serve
     NoModel,
     /// the model the front door was given is not on disk
@@ -73,6 +84,9 @@ pub fn classify(line: &str) -> Option<Line> {
             return Some(Line::Staging { total: n });
         }
     }
+    if let Some(ev) = step_table(l) {
+        return Some(ev);
+    }
     if l.contains("no model set") {
         return Some(Line::NoModel);
     }
@@ -83,6 +97,41 @@ pub fn classify(line: &str) -> Option<Line> {
         || (l.contains("cannot find") && l.contains("charsiu_serve"))
     {
         return Some(Line::NotBuilt);
+    }
+    None
+}
+
+/// The int4 step table: charsiu_calibrate's progress, and what
+/// woa-rockchip-npu's int4_prepare.c says it did without one.
+fn step_table(l: &str) -> Option<Line> {
+    if l.contains("answers poorly with int4 weights") {
+        let name = l.rsplit("charsiu pull ").next()?.trim();
+        return Some(Line::Better(name.to_string()));
+    }
+    if l.contains("making one now, once")
+        || l.contains("calibrating int4 steps for this model")
+        || l.starts_with("pass 2 of 2")
+    {
+        return Some(Line::Calibrating { done: 0, total: 0 });
+    }
+    if let Some(rest) = l.strip_prefix("reading calibration text: ") {
+        let (done, rest) = rest.split_once('/')?;
+        return Some(Line::Calibrating {
+            done: done.parse().ok()?,
+            total: number_before(rest, " tokens")?,
+        });
+    }
+    if l.contains("int4 steps calibrated in") {
+        return Some(Line::NoTable(""));
+    }
+    if l.contains("int8 weights on the NPU for this model") {
+        return Some(Line::NoTable("int8"));
+    }
+    if l.contains("this model runs on the CPU") {
+        return Some(Line::NoTable("cpu"));
+    }
+    if l.contains("plain int4 steps, as asked for") || l.contains("plain int4 steps this time") {
+        return Some(Line::NoTable("plain"));
     }
     None
 }
@@ -227,6 +276,11 @@ pub fn pull_source(line: &str) -> Option<&'static str> {
     } else {
         None
     }
+}
+
+/// `charsiu pull` has the model and not its int4 step table.
+pub fn pull_no_table(line: &str) -> bool {
+    line.contains("no int4 step table came down")
 }
 
 /// What went wrong with a download, from what `charsiu pull` said: no_source
@@ -409,6 +463,43 @@ mod tests {
     }
 
     #[test]
+    fn step_table_lines() {
+        let cal = |done, total| Some(Line::Calibrating { done, total });
+        assert_eq!(
+            classify("charsiu: q.gguf has no int4 step table; making one now, once. That takes about 8 minutes here."),
+            cal(0, 0)
+        );
+        assert_eq!(
+            classify("  reading calibration text: 128/399 tokens "),
+            cal(128, 399)
+        );
+        assert_eq!(
+            classify("  pass 2 of 2: the step search (~161 s; pass 1 took 350.1 s)"),
+            cal(0, 0)
+        );
+        assert_eq!(
+            classify("charsiu: int4 steps calibrated in 511.0 s (pass 1 350.1 s, pass 2 160.9 s), 197 tensors: C:/x"),
+            Some(Line::NoTable(""))
+        );
+        assert_eq!(
+            classify("charsiu: no int4 step table: int8 weights on the NPU for this model"),
+            Some(Line::NoTable("int8"))
+        );
+        assert_eq!(
+            classify("charsiu: no int4 step table, and int8 weights take about 2361 MB; 1800 MB are free: this model runs on the CPU"),
+            Some(Line::NoTable("cpu"))
+        );
+        assert_eq!(
+            classify("charsiu: q.gguf answers poorly with int4 weights, with a step table too. The same model from charsiu's list does not: charsiu pull qwen2.5-1.5b-q4"),
+            Some(Line::Better("qwen2.5-1.5b-q4".into()))
+        );
+        assert_eq!(
+            classify("charsiu: int4 steps chosen by calibration (C:/m/x.gguf.aclip)"),
+            None
+        );
+    }
+
+    #[test]
     fn front_door_errors() {
         assert_eq!(
             classify("charsiu serve: no model set. Try: charsiu setup"),
@@ -465,6 +556,9 @@ mod tests {
             Some("Hugging Face")
         );
         assert_eq!(pull_source("[charsiu] fetching x.gguf, about 88 MB"), None);
+        assert!(pull_no_table(
+            "[charsiu] WARN: no int4 step table came down for x.gguf; charsiu tries again when the model starts"
+        ));
         let ends =
             |l: &str| pull_problem(["[charsiu] source: Hugging Face", l, "  the part is kept"]);
         assert_eq!(

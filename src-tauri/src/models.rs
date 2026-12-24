@@ -5,7 +5,7 @@
 // verifies and keeps the file only if it runs. Progress is the size of the
 // .part file it writes, against the size the zoo lists.
 
-use crate::parse::{is_model_file, parse_zoo, pull_problem, pull_source};
+use crate::parse::{is_model_file, parse_zoo, pull_no_table, pull_problem, pull_source};
 use crate::proc::{self, Proc};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -218,6 +218,8 @@ pub struct PullStatus {
     pub message: Option<String>,
     /// where charsiu says it downloads from: "Hugging Face" or "ModelScope"
     pub source: Option<String>,
+    /// the model is here and its int4 step table did not download
+    pub no_table: bool,
     /// "no_source", "stopped"
     pub problem: Option<String>,
 }
@@ -320,6 +322,9 @@ impl Pull {
                     let mut g = self.0.lock().unwrap();
                     if let Some(s) = pull_source(&l) {
                         g.status.source = Some(s.into());
+                    }
+                    if pull_no_table(&l) {
+                        g.status.no_table = true;
                     }
                     if g.log.len() >= 40 {
                         g.log.pop_front();

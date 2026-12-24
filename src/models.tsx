@@ -111,7 +111,9 @@ export function ModelsModal({ models, error, pull, setPull, settings, backend, o
           {added && <Alert isInline variant="success" title={t('models.added', { name: added })} />}
           {pull?.state === 'failed' && failed()}
           {pull?.state === 'cancelled' && <Alert isInline variant="info" title={t('models.cancelled')} />}
-          {pull?.state === 'done' && <Alert isInline variant="success" title={t('models.done', { name: pull.name })} />}
+          {pull?.state === 'done' && <Alert isInline variant="success" title={t('models.done', { name: pull.name })}>
+            {pull.noTable && <p>{t('models.noTable')}</p>}
+          </Alert>}
           {!models && !error && <Content component="p">{t('models.loading')}</Content>}
           {models && (
             <>

@@ -3,7 +3,7 @@
 // src-tauri/src/lib.rs has, answering with what a TaishanPi 3M under Windows
 // would. Never part of the app; scripts/shots.mjs injects it.
 //
-//   ?scene=chat|welcome|loading|failed  &lang=en|zh-CN  &pull=no_source|modelscope
+//   ?scene=chat|welcome|loading|calibrating|cpu|poor|failed  &lang=en|zh-CN  &pull=no_source|modelscope
 //   &fast=1 streams quickly; &demo=1 (scripts/demo-gif.mjs) streams at a
 //   readable pace and leaves out the staging heartbeat below
 // SPDX-License-Identifier: GPL-2.0-only
@@ -39,7 +39,8 @@
   };
   const failed = { state: 'failed', npu: 'unknown', problem: 'no_model', detail: 'charsiu serve: no model set and none here. Try: charsiu pull' };
   const loading = { ...ready, state: 'loading', port: null, staged: 41, total: 113 };
-  let snap = scene === 'failed' ? failed : scene === 'loading' ? loading : ready;
+  const calibrating = { ...loading, staged: null, total: null, npu: 'unknown', calibrating: [148, 399] };
+  let snap = scene === 'calibrating' ? calibrating : scene === 'cpu' ? { ...ready, npu: 'off', noTable: 'cpu' } : scene === 'poor' ? { ...ready, noTable: 'int8', better: 'qwen2.5-1.5b-q4' } : scene === 'failed' ? failed : scene === 'loading' ? loading : ready;
   let chats = 0;
 
   const zoo = [
