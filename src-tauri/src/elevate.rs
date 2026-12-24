@@ -2,7 +2,7 @@
 //
 // Starting the app again as administrator, for when the NPU admits only
 // administrators: rknpu.sys lets ordinary users in once its Device
-// Parameters\UserAccess is 1, which the RK3576 tools and charsiu's installer
+// Parameters\UserAccess is 1, which the Rockchip Tools and charsiu's installer
 // set, but it reads that when the device starts, so until the next restart
 // only an elevated `charsiu serve` gets the NPU.
 //

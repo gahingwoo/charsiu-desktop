@@ -41,8 +41,8 @@ the app says so.
 
 Windows:
 
-1. Install charsiu. Maskrom Studio installs the RK3576 tools, which bring it
-   (`%ProgramFiles%\RK3576\npu`, the `charsiu` command on the Path), and
+1. Install charsiu. Maskrom Studio installs the Rockchip Tools, which bring it
+   (`%ProgramFiles%\Rockchip Tools\npu`, the `charsiu` command on the Path), and
    this app. Without them, from PowerShell, as administrator once so ordinary
    users may use the NPU:
    `irm https://raw.githubusercontent.com/gahingwoo/woa-rockchip-npu/main/win/charsiu-install.ps1 | iex`

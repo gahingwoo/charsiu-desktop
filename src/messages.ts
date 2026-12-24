@@ -105,7 +105,7 @@ export const MESSAGES: Dict = {
   "common.retry": { en: "Try again", 'zh-CN': "重试" },
   "common.showLog": { en: "Show log", 'zh-CN': "查看日志" },
   "problem.notInstalled": { en: "charsiu is not installed", 'zh-CN': "没有安装 charsiu" },
-  "problem.notInstalledWin": { en: "This app talks to charsiu, which it does not include. The Rockchip tools (RK3576 tools) bring it (Maskrom Studio installs them with Windows); or install it with one line in PowerShell:", 'zh-CN': "这个程序通过 charsiu 运行模型，但不包含 charsiu。Rockchip 工具包（RK3576 工具包）里带有 charsiu（Maskrom Studio 安装 Windows 时会一起装上）；也可以在 PowerShell 中用一行命令安装：" },
+  "problem.notInstalledWin": { en: "This app talks to charsiu, which it does not include. The Rockchip Tools bring it (Maskrom Studio installs them with Windows); or install it with one line in PowerShell:", 'zh-CN': "这个程序通过 charsiu 运行模型，但不包含 charsiu。Rockchip Tools 工具包里带有 charsiu（Maskrom Studio 安装 Windows 时会一起装上）；也可以在 PowerShell 中用一行命令安装：" },
   "problem.notInstalledLinux": { en: "This app talks to charsiu, which it does not include. On Armbian install the package; elsewhere run the installer:", 'zh-CN': "这个程序通过 charsiu 运行模型，但不包含 charsiu。在 Armbian 上安装软件包，其他系统运行安装脚本：" },
   "problem.setPath": { en: "Set the path in Settings", 'zh-CN': "在设置中指定路径" },
   "problem.noModel": { en: "There is no model to run", 'zh-CN': "没有可运行的模型" },

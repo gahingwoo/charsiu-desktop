@@ -24,8 +24,8 @@ The app is a front end; it contains no model runtime.
 - On Windows the server is started through `charsiu.ps1` (powershell.exe,
   then charsiu_serve.exe); both go into a job object that is killed with the
   app. The script is looked for in `%LOCALAPPDATA%\Programs\charsiu`
-  (charsiu-install.ps1), then `%ProgramFiles%\RK3576\npu` (the RK3576
-  tools), then on PATH (a `charsiu.ps1`, or the one above a
+  (charsiu-install.ps1), then `%ProgramFiles%\Rockchip Tools\npu` (the Rockchip
+  Tools), then on PATH (a `charsiu.ps1`, or the one above a
   `bin\charsiu.cmd`); Settings can name another. The script sets the NPU
   variables (`CHARSIU_NPU` and the rest) from the user's config, so the app
   sets none itself, and a config that turns the NPU off is obeyed.

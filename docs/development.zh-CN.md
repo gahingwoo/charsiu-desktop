@@ -11,7 +11,7 @@
 - 模型列表来自 `charsiu pull --zoo`，下载用 `charsiu pull NAME`，它会校验文件，只有 charsiu 能运行时才保留。进度条按 `.part` 文件的大小显示。
 - 每秒 token 数和首个 token 的时间由程序根据每个流式 token 到达的时间测量。
 - Windows 上的 NPU 状态：`ACPI\RKCP3576\0` 的 PnP 状态和 rknpu.sys 的 `RK3576 NPU` 性能计数器（每个核心的忙碌时间）。Linux 上：accel 节点、rocket 模块、每个核心的运行时电源状态和 NPU 电源轨。
-- Windows 上服务通过 `charsiu.ps1` 启动（powershell.exe，然后 charsiu_serve.exe），两者放进一个作业对象，随程序一起结束。查找顺序：`%LOCALAPPDATA%\Programs\charsiu`（charsiu-install.ps1），`%ProgramFiles%\RK3576\npu`（RK3576 工具包），然后是 PATH（`charsiu.ps1`，或 `bin\charsiu.cmd` 上一级的那个）；也可以在设置里指定。NPU 环境变量（`CHARSIU_NPU` 等）由脚本根据用户配置设置，程序自己不设，所以配置里关掉 NPU 也会生效。
+- Windows 上服务通过 `charsiu.ps1` 启动（powershell.exe，然后 charsiu_serve.exe），两者放进一个作业对象，随程序一起结束。查找顺序：`%LOCALAPPDATA%\Programs\charsiu`（charsiu-install.ps1），`%ProgramFiles%\Rockchip Tools\npu`（Rockchip Tools 工具包；0.8.1 及更早在 `RK3576\npu`），然后是 PATH（`charsiu.ps1`，或 `bin\charsiu.cmd` 上一级的那个）；也可以在设置里指定。NPU 环境变量（`CHARSIU_NPU` 等）由脚本根据用户配置设置，程序自己不设，所以配置里关掉 NPU 也会生效。
 - NPU 只允许管理员时（rknpu.sys 在设备启动时读取 UserAccess，所以安装后到重启之前都是这样），提示里有“以管理员身份重新启动”：程序通过 UAC 以 `--after-pid` 重新启动自己，新实例等旧实例退出（WebView2 不能在不同权限之间共用数据目录）。Linux 上服务在自己的进程组中运行，程序退出时停止。
 - 对话和设置是程序数据目录中的 JSON 文件（`%APPDATA%\com.gahingwoo.charsiu-desktop`、`~/.local/share/com.gahingwoo.charsiu-desktop`）。导出时写一个 Markdown 文件（标题、日期、每一轮对话，代码块保持原样），保存到保存对话框选择的位置。
 
