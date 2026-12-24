@@ -31,7 +31,7 @@ export type ChatEvent =
 export interface ZooRow { name: string; repo: string; file: string; mmproj: string; mb: number; totalMb: number; note: string; installed: boolean }
 export interface Installed { file: string; path: string; bytes: number; system: boolean }
 export interface Models { dir: string; sysdir?: string | null; current?: string | null; zoo: ZooRow[]; installed: Installed[] }
-export interface PullStatus { name: string; state: 'idle' | 'running' | 'done' | 'failed' | 'cancelled' | string; bytes: number; total: number; message?: string | null }
+export interface PullStatus { name: string; state: 'idle' | 'running' | 'done' | 'failed' | 'cancelled' | string; bytes: number; total: number; message?: string | null; source?: string | null; problem?: 'no_source' | 'stopped' | string | null }
 export interface Core { name: string; state?: string | null; busy?: number | null; jobsPerSec?: number | null }
 export interface NpuStatus {
   platform: 'windows' | 'linux' | string;

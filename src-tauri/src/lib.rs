@@ -168,6 +168,16 @@ async fn model_remove(charsiu: String, file: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn model_add(
+    app: AppHandle,
+    charsiu: String,
+    title: String,
+    dir: String,
+) -> Result<Option<String>, String> {
+    blocking(move || models::add(&app, &charsiu, &title, &dir)).await?
+}
+
+#[tauri::command]
 fn pull_start(st: State<App>, charsiu: String, req: PullRequest) -> Result<(), String> {
     st.pull.start(&charsiu, req)
 }
@@ -233,6 +243,7 @@ pub fn run() {
             chat_cancel,
             models_list,
             model_remove,
+            model_add,
             pull_start,
             pull_status,
             pull_cancel,

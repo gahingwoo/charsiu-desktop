@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert, Button, Content, Flex, Modal, ModalBody, ModalFooter, ModalHeader, Progress, ProgressMeasureLocation, ProgressSize,
+  Alert, AlertActionLink, Button, Content, Flex, Modal, ModalBody, ModalFooter, ModalHeader, Progress, ProgressMeasureLocation, ProgressSize,
   Stack, Title,
 } from '@patternfly/react-core';
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
@@ -19,6 +19,9 @@ export function ModelsModal({ models, error, pull, setPull, settings, backend, o
   const { t } = useI18n();
   const [armed, setArmed] = useState('');
   const [rmError, setRmError] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState('');
+  const [addError, setAddError] = useState('');
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => { onRefresh(); }, [onRefresh]);
@@ -74,7 +77,28 @@ export function ModelsModal({ models, error, pull, setPull, settings, backend, o
     await onRefresh();
   };
 
+  const add = async () => {
+    if (!models) return;
+    setAdding(true);
+    setAdded('');
+    setAddError('');
+    try {
+      const file = await invoke<string | null>('model_add', { charsiu: settings.charsiuPath, title: t('models.add'), dir: models.dir });
+      if (file) setAdded(file);
+    } catch (e) { setAddError(String(e)); }
+    setAdding(false);
+    await onRefresh();
+  };
+
   const running = pull?.state === 'running';
+  const failed = () => {
+    const link = <AlertActionLink onClick={add} isDisabled={adding}>{t('models.add')}</AlertActionLink>;
+    if (pull?.problem === 'no_source') {
+      return <Alert isInline variant="danger" title={t('models.noSource')} actionLinks={link}><p>{t('models.noSourceBody')}</p></Alert>;
+    }
+    if (pull?.problem === 'stopped') return <Alert isInline variant="danger" title={t('models.stopped')}><p>{t('models.stoppedBody')}</p></Alert>;
+    return <Alert isInline variant="danger" title={t('models.failed', { msg: pull?.message || '' })} />;
+  };
   return (
     <Modal isOpen variant="large" onClose={onClose} aria-labelledby="models-title" id="models-dialog">
       <ModalHeader title={t('models.title')} labelId="models-title"
@@ -83,7 +107,9 @@ export function ModelsModal({ models, error, pull, setPull, settings, backend, o
         <Stack hasGutter>
           {error && <Alert isInline variant="danger" title={t('models.loadError', { msg: error })} />}
           {rmError && <Alert isInline variant="danger" title={rmError} />}
-          {pull?.state === 'failed' && <Alert isInline variant="danger" title={t('models.failed', { msg: pull.message || '' })} />}
+          {addError && <Alert isInline variant="danger" title={t('models.addFailed')}><p>{addError}</p></Alert>}
+          {added && <Alert isInline variant="success" title={t('models.added', { name: added })} />}
+          {pull?.state === 'failed' && failed()}
           {pull?.state === 'cancelled' && <Alert isInline variant="info" title={t('models.cancelled')} />}
           {pull?.state === 'done' && <Alert isInline variant="success" title={t('models.done', { name: pull.name })} />}
           {!models && !error && <Content component="p">{t('models.loading')}</Content>}
@@ -122,6 +148,12 @@ export function ModelsModal({ models, error, pull, setPull, settings, backend, o
                   </Tbody>
                 </Table>
               )}
+              <Flex gap={{ default: 'gapSm' }} alignItems={{ default: 'alignItemsCenter' }}>
+                <Button id="model-add" variant="secondary" size="sm" isLoading={adding} isDisabled={adding} onClick={add}>
+                  {t(adding ? 'models.adding' : 'models.add')}
+                </Button>
+                <Content component="small">{t('models.addHelp')}</Content>
+              </Flex>
               <Title headingLevel="h3" className="regular">{t('models.available')}</Title>
               <Table aria-label={t('models.available')} variant="compact" gridBreakPoint="grid-md">
                 <Thead><Tr>
@@ -136,7 +168,8 @@ export function ModelsModal({ models, error, pull, setPull, settings, backend, o
                         : t('models.progress', { got: size(pull.bytes), total: size(pull.total) });
                       cell = (
                         <Stack>
-                          <Progress value={pct} title={label} size={ProgressSize.sm} measureLocation={ProgressMeasureLocation.outside} />
+                          <Progress value={pct} title={label} size={ProgressSize.sm} measureLocation={ProgressMeasureLocation.outside}
+                            helperText={pull.source ? t('models.from', { source: pull.source === 'ModelScope' ? t('models.modelscope') : pull.source }) : undefined} />
                           <Button variant="link" isInline size="sm" onClick={cancel}>{t('models.cancel')}</Button>
                         </Stack>
                       );

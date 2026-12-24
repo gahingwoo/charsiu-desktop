@@ -28,7 +28,9 @@ app runs on Windows on Arm and on Linux.
 ## Requirements
 
 - An RK3576 or RK3588 board with charsiu installed. A model can be downloaded from
-  Settings, Model files.
+  Settings, Model files: from Hugging Face, or from ModelScope where Hugging
+  Face cannot be reached, as in mainland China. *Add a model file* there takes
+  a `.gguf` file you already have.
 - Windows 11 arm64 with the NPU driver
   ([woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu): rknpu,
   or rknpumcdm on an RK3588 with 24H2 or later), or Linux

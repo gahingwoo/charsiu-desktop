@@ -3,7 +3,7 @@
 // src-tauri/src/lib.rs has, answering with what a TaishanPi 3M under Windows
 // would. Never part of the app; scripts/shots.mjs injects it.
 //
-//   ?scene=chat|welcome|loading|failed  &lang=en|zh-CN
+//   ?scene=chat|welcome|loading|failed  &lang=en|zh-CN  &pull=no_source|modelscope
 //   &fast=1 streams quickly; &demo=1 (scripts/demo-gif.mjs) streams at a
 //   readable pace and leaves out the staging heartbeat below
 // SPDX-License-Identifier: GPL-2.0-only
@@ -74,7 +74,14 @@
     }),
     model_remove: () => null,
     pull_start: () => null,
-    pull_status: () => ({ name: '', state: 'idle', bytes: 0, total: 0 }),
+    // &pull=no_source|modelscope: what a click on Download leads to
+    pull_status: () => {
+      const p = { name: 'llama3.2-1b-q4', state: 'idle', bytes: 0, total: 773 * 1048576 };
+      if (q.get('pull') === 'no_source') return { ...p, state: 'failed', problem: 'no_source', message: 'no model source can be reached' };
+      if (q.get('pull') === 'modelscope') return { ...p, state: 'running', bytes: 312 * 1048576, source: 'ModelScope' };
+      return { ...p, name: '', total: 0 };
+    },
+    model_add: () => 'my-model.gguf',
     pull_cancel: () => null,
     npu_status: () => ({
       platform: 'windows', device: 'started', problem: null, driverLoaded: true, counters: 'ok', bufferBytes: 7.1e8, rail: null,

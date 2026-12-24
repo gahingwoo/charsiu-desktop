@@ -24,7 +24,7 @@
 
 ## 运行环境
 
-- 装有 charsiu 的 RK3576 或 RK3588 开发板。模型可以在“设置”、“模型文件”中下载。
+- 装有 charsiu 的 RK3576 或 RK3588 开发板。模型可以在“设置”、“模型文件”中下载：先试 Hugging Face，连不上时（例如在中国大陆）自动改用魔搭（ModelScope）。已有的 `.gguf` 文件用那里的“添加模型文件”。
 - Windows 11 arm64，装有 NPU 驱动（[woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu)：rknpu，RK3588 上 24H2 及以后为 rknpumcdm），或者 Linux arm64，使用主线的 rocket 驱动（Armbian 的 edge 内核已包含）。
 
 没有 NPU 驱动时，charsiu 用 CPU 回答，慢好几倍，程序会给出提示。

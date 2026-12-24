@@ -8,7 +8,7 @@
 
 - 启动 `charsiu serve --host 127.0.0.1 --port 0`，从 stderr 读取服务选定的端口（`charsiu_serve: ready on http://...`）。模型在多次提问之间保持加载，只有换模型时才重启（`CHARSIU_MODEL=<路径>`）。
 - 每个问题是一次 `POST /v1/chat/completions`，带 `stream: true`。请求由 Rust 发出而不是网页视图，所以不涉及跨域规则。“停止”会关闭连接，charsiu 在下一次写入失败时停止生成。
-- 模型列表来自 `charsiu pull --zoo`，下载用 `charsiu pull NAME`，它会校验文件，只有 charsiu 能运行时才保留。进度条按 `.part` 文件的大小显示。
+- 模型列表来自 `charsiu pull --zoo`，下载用 `charsiu pull NAME`，它会校验文件，只有 charsiu 能运行时才保留。进度条按 `.part` 文件的大小显示。下载来源由 charsiu 选择（输出中的 `source: ...`，显示在进度条下），连不上 Hugging Face 时改用 ModelScope，程序只读取它的输出（`parse.rs` 的 `pull_source` 和 `pull_problem`）。本机文件先经过 `charsiu pull --check FILE`，再复制到模型文件夹。
 - 每秒 token 数和首个 token 的时间由程序根据每个流式 token 到达的时间测量。
 - Windows 上的 NPU 状态：`ACPI\RKCP3576\0` 的 PnP 状态和 rknpu.sys 的 `RK3576 NPU` 性能计数器（每个核心的忙碌时间）。Linux 上：accel 节点、rocket 模块、每个核心的运行时电源状态和 NPU 电源轨。
 - Windows 上服务通过 `charsiu.ps1` 启动（powershell.exe，然后 charsiu_serve.exe），两者放进一个作业对象，随程序一起结束。查找顺序：`%LOCALAPPDATA%\Programs\charsiu`（charsiu-install.ps1），`%ProgramFiles%\RK3576\npu`（RK3576 工具包），然后是 PATH（`charsiu.ps1`，或 `bin\charsiu.cmd` 上一级的那个）；也可以在设置里指定。NPU 环境变量（`CHARSIU_NPU` 等）由脚本根据用户配置设置，程序自己不设，所以配置里关掉 NPU 也会生效。

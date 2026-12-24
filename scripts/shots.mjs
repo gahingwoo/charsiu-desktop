@@ -30,13 +30,13 @@ const chrome = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromi
 const browser = await chromium.launch({ executablePath: chrome, args: ['--font-render-hinting=none'] });
 const errors = [];
 
-async function shot(name, { scene = 'chat', lang = 'en', dark = false, size = [1280, 800], then } = {}) {
+async function shot(name, { scene = 'chat', lang = 'en', pull = '', dark = false, size = [1280, 800], then } = {}) {
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light', locale: lang });
   await ctx.addInitScript(mock);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: console: ${m.text()}`); });
-  await page.goto(`${base}?scene=${scene}&lang=${lang}`);
+  await page.goto(`${base}?scene=${scene}&lang=${lang}&pull=${pull}`);
   await page.waitForSelector('.pf-chatbot', { timeout: 15000 });
   await page.waitForTimeout(800);
   if (then) await then(page);
@@ -69,6 +69,8 @@ const history = async (p) => { await p.click('.pf-chatbot__canvas-history-toggle
 const settings = async (p) => { await p.locator('.pf-chatbot__canvas-docked-nav .pf-v6-c-nav__list').last().locator('button').click(); await p.waitForTimeout(700); };
 const status = async (p) => { await p.click('.pf-chatbot__footnote button'); await p.waitForTimeout(700); };
 const models = async (p) => { await settings(p); await p.click('#models'); await p.waitForTimeout(900); };
+const download = async (p) => { await models(p); await p.locator('.models-action button').first().click(); await p.waitForTimeout(900); };
+const addModel = async (p) => { await models(p); await p.click('#model-add'); await p.waitForTimeout(900); };
 const wide = [2560, 1440];
 
 if (readme) {
@@ -88,6 +90,10 @@ await shot('settings-light-zh', { lang: 'zh-CN', then: settings });
 await shot('settings-dark-en', { dark: true, then: settings });
 await shot('status-light-zh', { lang: 'zh-CN', then: status });
 await shot('models-dark-en', { dark: true, then: models });
+await shot('models-no-source-light-zh', { lang: 'zh-CN', pull: 'no_source', then: download });
+await shot('models-no-source-light-en', { pull: 'no_source', then: download });
+await shot('models-modelscope-light-zh', { lang: 'zh-CN', pull: 'modelscope', then: download });
+await shot('models-added-light-en', { then: addModel });
 await shot('loading-light-en', { scene: 'loading' });
 await shot('failed-light-zh', { scene: 'failed', lang: 'zh-CN' });
 await shot('chat-light-zh-2560', { lang: 'zh-CN', size: wide });

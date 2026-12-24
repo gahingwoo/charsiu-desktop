@@ -218,6 +218,35 @@ fn rest_of(line: &str, n: usize) -> String {
     line.splitn(n + 1, '|').nth(n).unwrap_or("").to_string()
 }
 
+/// Where `charsiu pull` says it downloads from, if this line says it.
+pub fn pull_source(line: &str) -> Option<&'static str> {
+    if line.contains("source: ModelScope") {
+        Some("ModelScope")
+    } else if line.contains("source: Hugging Face") {
+        Some("Hugging Face")
+    } else {
+        None
+    }
+}
+
+/// What went wrong with a download, from what `charsiu pull` said: no_source
+/// (no server answered) or stopped (part of it is here). A charsiu that knows
+/// only Hugging Face stops after 0 MB when it cannot reach it.
+pub fn pull_problem<'a>(log: impl IntoIterator<Item = &'a str>) -> Option<&'static str> {
+    let mut found = None;
+    for l in log {
+        if l.contains("no model source can be reached")
+            || l.contains("the download stopped after 0 MB")
+        {
+            return Some("no_source");
+        }
+        if l.contains("the download stopped after") {
+            found = Some("stopped");
+        }
+    }
+    found
+}
+
 /// Is this file a chat model the app should list as installed?
 pub fn is_model_file(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
@@ -423,6 +452,34 @@ mod tests {
             .map(|r| r.name.as_str())
             .collect();
         assert_eq!(chat, vec!["smollm2-135m-q4", "smolvlm-256m"]);
+    }
+
+    #[test]
+    fn pull_lines() {
+        assert_eq!(
+            pull_source("[charsiu] source: ModelScope (modelscope.cn), because Hugging Face does not answer"),
+            Some("ModelScope")
+        );
+        assert_eq!(
+            pull_source("[charsiu-get] source: Hugging Face"),
+            Some("Hugging Face")
+        );
+        assert_eq!(pull_source("[charsiu] fetching x.gguf, about 88 MB"), None);
+        let ends =
+            |l: &str| pull_problem(["[charsiu] source: Hugging Face", l, "  the part is kept"]);
+        assert_eq!(
+            ends("charsiu: no model source can be reached: neither huggingface.co nor modelscope.cn answers."),
+            Some("no_source")
+        );
+        assert_eq!(
+            ends("charsiu: the download stopped after 0 MB of about 88 MB (curl 28)."),
+            Some("no_source")
+        );
+        assert_eq!(
+            ends("charsiu: the download stopped after 40 MB of about 88 MB (curl 28)."),
+            Some("stopped")
+        );
+        assert_eq!(ends("charsiu cannot run that file"), None);
     }
 
     #[test]

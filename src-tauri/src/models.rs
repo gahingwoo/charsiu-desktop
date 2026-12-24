@@ -5,13 +5,15 @@
 // verifies and keeps the file only if it runs. Progress is the size of the
 // .part file it writes, against the size the zoo lists.
 
-use crate::parse::{is_model_file, parse_zoo};
+use crate::parse::{is_model_file, parse_zoo, pull_problem, pull_source};
 use crate::proc::{self, Proc};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use tauri::AppHandle;
+use tauri_plugin_dialog::DialogExt;
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -143,6 +145,55 @@ pub fn remove(charsiu: &str, file: &str) -> Result<(), String> {
     run(charsiu, &["rm", "-f", file]).map(|_| ())
 }
 
+/// "Add a model file": the system's open dialog, charsiu's own check of the
+/// file, then a copy in the models folder. The file's name, or None when the
+/// dialog was cancelled.
+pub fn add(
+    app: &AppHandle,
+    charsiu: &str,
+    title: &str,
+    dir: &str,
+) -> Result<Option<String>, String> {
+    let Some(chosen) = app
+        .dialog()
+        .file()
+        .set_title(title)
+        .add_filter("GGUF", &["gguf"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    let src = chosen.into_path().map_err(|e| e.to_string())?;
+    run(charsiu, &["pull", "--check", &src.to_string_lossy()])?;
+    copy_into(&src, Path::new(dir)).map(Some)
+}
+
+/// Copy `src` into `dir` under its own name. It has another name until it is
+/// whole, so half a file is never taken for a model.
+fn copy_into(src: &Path, dir: &Path) -> Result<String, String> {
+    let name = src
+        .file_name()
+        .ok_or_else(|| format!("not a file: {}", src.display()))?;
+    let shown = name.to_string_lossy().to_string();
+    let to = dir.join(name);
+    if to.exists() {
+        // chosen from the models folder itself: nothing to do
+        if src.canonicalize().ok() == to.canonicalize().ok() {
+            return Ok(shown);
+        }
+        return Err(format!("{} already exists", to.display()));
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let tmp = dir.join(format!("{shown}.adding"));
+    std::fs::copy(src, &tmp)
+        .and_then(|_| std::fs::rename(&tmp, &to))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            format!("{}: {e}", to.display())
+        })?;
+    Ok(shown)
+}
+
 // ---- one download ------------------------------------------------------------
 
 #[derive(Deserialize)]
@@ -165,6 +216,10 @@ pub struct PullStatus {
     pub bytes: u64,
     pub total: u64,
     pub message: Option<String>,
+    /// where charsiu says it downloads from: "Hugging Face" or "ModelScope"
+    pub source: Option<String>,
+    /// "no_source", "stopped"
+    pub problem: Option<String>,
 }
 
 struct PullInner {
@@ -241,7 +296,7 @@ impl Pull {
             state: "running".into(),
             bytes: 0,
             total: req.total_mb * 1_048_576,
-            message: None,
+            ..Default::default()
         };
         g.proc = Some(p);
         g.req = Some(req);
@@ -263,6 +318,9 @@ impl Pull {
                     .to_string();
                 if !l.is_empty() {
                     let mut g = self.0.lock().unwrap();
+                    if let Some(s) = pull_source(&l) {
+                        g.status.source = Some(s.into());
+                    }
                     if g.log.len() >= 40 {
                         g.log.pop_front();
                     }
@@ -290,6 +348,8 @@ impl Pull {
                     g.status.state = "done".into();
                 } else {
                     g.status.state = "failed".into();
+                    g.status.problem =
+                        pull_problem(g.log.iter().map(String::as_str)).map(Into::into);
                     // the last thing charsiu said is the reason
                     let why = g
                         .log
@@ -317,5 +377,29 @@ impl Pull {
             g.proc.take()
         };
         drop(p);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::copy_into;
+
+    #[test]
+    fn a_model_file_is_copied_whole_and_never_over_another() {
+        let t = std::env::temp_dir().join(format!("charsiu-add-{}", std::process::id()));
+        let (from, dir) = (t.join("from"), t.join("new").join("models"));
+        std::fs::create_dir_all(&from).unwrap();
+        let src = from.join("模型.gguf");
+        std::fs::write(&src, b"GGUF one").unwrap();
+        assert_eq!(copy_into(&src, &dir).unwrap(), "模型.gguf");
+        assert_eq!(std::fs::read(dir.join("模型.gguf")).unwrap(), b"GGUF one");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        // the file in the folder itself
+        assert!(copy_into(&dir.join("模型.gguf"), &dir).is_ok());
+        // another file of that name
+        std::fs::write(&src, b"GGUF another").unwrap();
+        assert!(copy_into(&src, &dir).is_err());
+        assert_eq!(std::fs::read(dir.join("模型.gguf")).unwrap(), b"GGUF one");
+        std::fs::remove_dir_all(&t).unwrap();
     }
 }

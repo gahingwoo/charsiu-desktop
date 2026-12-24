@@ -16,6 +16,10 @@ The app is a front end; it contains no model runtime.
 - Models are listed with `charsiu pull --zoo` and downloaded with
   `charsiu pull NAME`, which verifies the file and keeps it only if charsiu
   can run it. The progress bar follows the size of the `.part` file.
+  charsiu picks the source (`source: ...` in its output, shown under the bar)
+  and falls back to ModelScope; the app only reads what it says (`parse.rs`,
+  `pull_source` and `pull_problem`). A file from disk goes through
+  `charsiu pull --check FILE` and is copied to the models folder.
 - Tokens per second and time to first token are measured in the app from the
   arrival of each streamed token.
 - NPU state on Windows: the PnP state of `ACPI\RKCP3576\0` and rknpu.sys's
