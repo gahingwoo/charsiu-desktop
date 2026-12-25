@@ -17,6 +17,10 @@ export interface Snapshot {
   devices?: number | null;
   /** why the NPU is not used: admin, driver */
   npuProblem?: string | null;
+  /** too little free memory: it runs on the cpu, some layers there, or at worse quality */
+  memory?: string | null;
+  /** the context at which all of it would be on the NPU */
+  contextFits?: number | null;
   /** not_installed, no_model, model_missing, not_built, exited, spawn */
   problem?: string | null;
   detail?: string | null;

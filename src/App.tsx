@@ -29,6 +29,7 @@ import {
   type ChatEvent, type Conv, type Info, type Models, type Msg, type NpuStatus, type PullStatus, type Settings, type Snapshot,
 } from './api';
 import { useI18n } from './i18n';
+import { fitContext, requestMessages } from './context';
 import { fileName, toMarkdown } from './export';
 import type { T } from './i18n-core';
 import { applyTheme, followSystem } from './theme';
@@ -147,6 +148,8 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
   const [loaded, setLoaded] = useState(false);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const backendRef = useRef(backend);
+  backendRef.current = backend;
   const convsRef = useRef(convs);
   convsRef.current = convs;
 
@@ -289,11 +292,9 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
 
   const requestBody = (history: Msg[]) => {
     const s = settingsRef.current;
-    const msgs: Array<{ role: string; content: string }> = [];
-    if (s.system.trim()) msgs.push({ role: 'system', content: s.system.trim() });
-    for (const m of history) if (!m.error && m.content) msgs.push({ role: m.role, content: m.content });
+    const { messages } = fitContext(requestMessages(s.system, history), backendRef.current.context, Number(s.maxTokens) || DEFAULTS.maxTokens);
     return {
-      model: 'charsiu', messages: msgs, stream: true,
+      model: 'charsiu', messages, stream: true,
       max_tokens: Math.max(1, Math.min(4096, Number(s.maxTokens) || DEFAULTS.maxTokens)),
       temperature: Math.max(0, Number(s.temperature) || 0),
     };
@@ -478,6 +479,17 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
         ? [<AlertActionLink key="admin" onClick={() => { invoke('relaunch_as_admin').catch((e) => console.error('relaunch_as_admin', e)); }}>{t('problem.restartAdmin')}</AlertActionLink>]
         : [];
       notices.push(<ChatbotAlert key="n" variant="warning" title={t('problem.adminNeeded')} actionLinks={elevate}><p>{t('problem.adminNeededBody')}</p>{code(INSTALL.windows)}</ChatbotAlert>);
+    } else if (backend.memory === 'cpu' || backend.memory === 'layers' || backend.memory === 'worse') {
+      notices.push(
+        <ChatbotAlert key="n" variant="warning" title={t(`memory.${backend.memory}`)}
+          actionLinks={[
+            <AlertActionLink key="models" onClick={() => setDialog('models')}>{t('problem.openModels')}</AlertActionLink>,
+            <AlertActionLink key="log" onClick={() => setDialog('log')}>{t('common.showLog')}</AlertActionLink>,
+          ]}>
+          <p>{t('memory.body')}</p>
+          {backend.contextFits ? <p>{t('memory.context', { n: backend.contextFits })}</p> : null}
+        </ChatbotAlert>,
+      );
     } else if (backend.npuProblem === 'driver' || (backend.npu === 'off' && win && backend.state === 'ready')) {
       notices.push(
         <ChatbotAlert key="n" variant="warning" title={t('problem.driverWin')}
@@ -493,6 +505,15 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
         </ChatbotAlert>,
       );
     }
+  }
+
+  // charsiu refuses a conversation longer than the context, so the oldest
+  // messages stay out of the request (context.ts); say so
+  const leftOut = useMemo(() => (current && backend.context
+    ? fitContext(requestMessages(settings.system, current.messages), backend.context, Number(settings.maxTokens) || DEFAULTS.maxTokens).dropped
+    : 0), [current, backend.context, settings.system, settings.maxTokens]);
+  if (serving && leftOut > 0) {
+    notices.push(<ChatbotAlert key="context" variant="info" title={t('context.full')}><p>{t('context.fullBody', { n: leftOut, ctx: backend.context || 0 })}</p></ChatbotAlert>);
   }
 
   if (backend.state === 'starting' || backend.state === 'loading') {

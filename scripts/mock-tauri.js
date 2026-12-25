@@ -3,7 +3,7 @@
 // src-tauri/src/lib.rs has, answering with what a TaishanPi 3M under Windows
 // would. Never part of the app; scripts/shots.mjs injects it.
 //
-//   ?scene=chat|welcome|loading|failed  &lang=en|zh-CN
+//   ?scene=chat|welcome|loading|failed|memory|context  &lang=en|zh-CN
 //   &fast=1 streams quickly; &demo=1 (scripts/demo-gif.mjs) streams at a
 //   readable pace and leaves out the staging heartbeat below
 // SPDX-License-Identifier: GPL-2.0-only
@@ -23,7 +23,7 @@
   const question = zh ? '什么是 NPU？再写一个反转字符串的 Python 函数。' : 'What is an NPU? And write a Python function that reverses a string.';
 
   const conv = (id, title, ago, messages) => ({ id, title, created: now - ago, updated: now - ago, messages });
-  const conversations = scene === 'chat' ? [
+  const conversations = scene === 'chat' || scene === 'context' ? [
     conv('c1', zh ? '什么是 NPU' : 'What is an NPU', 60e3, [
       { id: 'm1', role: 'user', content: question, at: now - 70e3 },
       { id: 'm2', role: 'assistant', content: answer, at: now - 60e3, stats: { tokens: 118, ttft: 820, tps: 14.6, finish: 'stop' } },
@@ -39,7 +39,7 @@
   };
   const failed = { state: 'failed', npu: 'unknown', problem: 'no_model', detail: 'charsiu serve: no model set and none here. Try: charsiu pull' };
   const loading = { ...ready, state: 'loading', port: null, staged: 41, total: 113 };
-  let snap = scene === 'failed' ? failed : scene === 'loading' ? loading : ready;
+  let snap = scene === 'memory' ? { ...ready, npu: 'off', memory: 'cpu', contextFits: 1024 } : scene === 'context' ? { ...ready, context: 256 } : scene === 'failed' ? failed : scene === 'loading' ? loading : ready;
   let chats = 0;
 
   const zoo = [

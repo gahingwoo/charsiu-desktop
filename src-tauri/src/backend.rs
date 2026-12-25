@@ -32,6 +32,11 @@ pub struct Snapshot {
     pub devices: Option<u32>,
     /// why the NPU is not used: "admin", "driver"
     pub npu_problem: Option<String>,
+    /// the free memory made charsiu run it on the "cpu", some "layers" there,
+    /// or at "worse" quality
+    pub memory: Option<String>,
+    /// the context at which all of it would be on the NPU
+    pub context_fits: Option<u64>,
     /// why the backend failed: "not_installed", "no_model", "model_missing",
     /// "not_built", "exited", "spawn"
     pub problem: Option<String>,
@@ -229,7 +234,9 @@ impl Backend {
             return;
         }
         g.snap.served = v["model"].as_str().map(str::to_string);
-        g.snap.context = v["context"].as_u64();
+        if let Some(n) = v["context"].as_u64() {
+            g.snap.context = Some(n);
+        }
         // the server answers: it is ready, whatever the stderr said last
         if g.snap.state == "starting" || g.snap.state == "loading" {
             g.snap.state = "ready".into();
@@ -296,8 +303,11 @@ fn push_log(log: &mut VecDeque<String>, l: String) {
 pub fn apply(s: &mut Snapshot, ev: Line) -> Option<u16> {
     let ready = s.state == "ready";
     match ev {
-        Line::Ready { port, .. } => {
+        Line::Ready { port, context, .. } => {
             s.state = "ready".into();
+            if context.is_some() {
+                s.context = context;
+            }
             s.port = Some(port);
             if let Some(t) = s.total {
                 s.staged = Some(t);
@@ -330,6 +340,20 @@ pub fn apply(s: &mut Snapshot, ev: Line) -> Option<u16> {
             s.npu = "on".into();
             s.devices = Some(devices);
         }
+        Line::Memory(how) => {
+            // the CPU alone outranks the rest, layers outrank quality
+            let keep = matches!(
+                (s.memory.as_deref(), how),
+                (Some("cpu"), _) | (Some("layers"), "worse")
+            );
+            if !keep {
+                s.memory = Some(how.into());
+            }
+            if how == "cpu" {
+                s.npu = "off".into();
+            }
+        }
+        Line::ContextFits(n) => s.context_fits = Some(n),
         Line::NpuOff => s.npu = "off".into(),
         Line::AdminNeeded => s.npu_problem = Some("admin".into()),
         Line::DriverMissing => s.npu_problem = Some("driver".into()),
@@ -390,6 +414,23 @@ mod tests {
         assert_eq!(s.state, "ready");
         assert_eq!(s.port, Some(40000));
         assert_eq!(s.staged, Some(112));
+    }
+
+    #[test]
+    fn too_little_memory_is_not_a_missing_driver() {
+        let mut s = starting();
+        feed(
+            &mut s,
+            &[
+                "charsiu: there is not enough free memory for this model at its better quality, so its answers may be worse.",
+                "charsiu: this model is too big for the NPU here (needs 1.9 GB, 700 MB free), so it runs on the CPU, which is much slower.",
+                "charsiu_serve: ready on http://127.0.0.1:40000  (model m.gguf, ctx 2048)",
+            ],
+        );
+        assert_eq!(s.memory.as_deref(), Some("cpu"));
+        assert_eq!(s.npu, "off");
+        assert_eq!(s.npu_problem, None);
+        assert_eq!(s.context, Some(2048));
     }
 
     #[test]

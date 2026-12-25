@@ -89,6 +89,8 @@ await shot('settings-dark-en', { dark: true, then: settings });
 await shot('status-light-zh', { lang: 'zh-CN', then: status });
 await shot('models-dark-en', { dark: true, then: models });
 await shot('loading-light-en', { scene: 'loading' });
+await shot('memory-light-zh', { scene: 'memory', lang: 'zh-CN' });
+await shot('context-light-en', { scene: 'context' });
 await shot('failed-light-zh', { scene: 'failed', lang: 'zh-CN' });
 await shot('chat-light-zh-2560', { lang: 'zh-CN', size: wide });
 await shot('history-dark-en-2560', { dark: true, size: wide, then: history });

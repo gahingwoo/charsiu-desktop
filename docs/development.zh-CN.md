@@ -8,6 +8,7 @@
 
 - 启动 `charsiu serve --host 127.0.0.1 --port 0`，从 stderr 读取服务选定的端口（`charsiu_serve: ready on http://...`）。模型在多次提问之间保持加载，只有换模型时才重启（`CHARSIU_MODEL=<路径>`）。
 - 每个问题是一次 `POST /v1/chat/completions`，带 `stream: true`。请求由 Rust 发出而不是网页视图，所以不涉及跨域规则。“停止”会关闭连接，charsiu 在下一次写入失败时停止生成。
+- 程序不指定上下文。服务在就绪行里说明实际得到的上下文（`ctx N`，内存紧张时最低 1024），更长的对话会被拒绝，所以程序会略去最早的消息（`src/context.ts`，token 数按偏多估计）并提示。
 - 模型列表来自 `charsiu pull --zoo`，下载用 `charsiu pull NAME`，它会校验文件，只有 charsiu 能运行时才保留。进度条按 `.part` 文件的大小显示。
 - 每秒 token 数和首个 token 的时间由程序根据每个流式 token 到达的时间测量。
 - Windows 上的 NPU 状态：`ACPI\RKCP3576\0` 的 PnP 状态和 rknpu.sys 的 `RK3576 NPU` 性能计数器（每个核心的忙碌时间）。Linux 上：accel 节点、rocket 模块、每个核心的运行时电源状态和 NPU 电源轨。

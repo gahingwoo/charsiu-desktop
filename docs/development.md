@@ -13,6 +13,10 @@ The app is a front end; it contains no model runtime.
 - Each question is one `POST /v1/chat/completions` with `stream: true`. The
   request is made from Rust, not the web view, so no cross-origin rules
   apply. Stop closes the connection; charsiu stops when its next write fails.
+- The app never passes a context. The server says in its ready line which one
+  it got (`ctx N`), at least 1024 when memory is short, and refuses a longer
+  conversation, so the app leaves the oldest messages out (`src/context.ts`,
+  which estimates tokens high) and says so.
 - Models are listed with `charsiu pull --zoo` and downloaded with
   `charsiu pull NAME`, which verifies the file and keeps it only if charsiu
   can run it. The progress bar follows the size of the `.part` file.
