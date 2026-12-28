@@ -3,7 +3,7 @@ import '@patternfly/react-core/dist/styles/base.css';
 import '@patternfly/patternfly/patternfly-addons.css';
 import '@patternfly/chatbot/dist/css/main.css';
 import './app.css';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { DEFAULTS, invoke, tauri, type Settings } from './api';
@@ -20,27 +20,28 @@ window.addEventListener('keydown', (e) => {
   }
 }, true);
 
-function Root() {
-  const [settings, setState] = useState<Settings | null>(null);
-  useEffect(() => {
-    (async () => {
-      let s: Settings = { ...DEFAULTS };
-      if (tauri()) {
-        try {
-          const d = await invoke<{ settings?: Partial<Settings> }>('load_data');
-          if (d.settings && typeof d.settings === 'object') s = { ...DEFAULTS, ...d.settings };
-        } catch (e) { console.error('load_data', e); }
-      }
-      applyTheme(s.theme);
-      setState(s);
-    })();
-  }, []);
+async function loadSettings(): Promise<Settings> {
+  if (tauri()) {
+    try {
+      const d = await invoke<{ settings?: Partial<Settings> }>('load_data');
+      if (d.settings && typeof d.settings === 'object') return { ...DEFAULTS, ...d.settings };
+    } catch (e) { console.error('load_data', e); }
+  }
+  return { ...DEFAULTS };
+}
+
+function Root({ first }: { first: Settings }) {
+  const [settings, setState] = useState<Settings>(first);
   const setSettings = useCallback((s: Settings) => {
     setState(s);
     if (tauri()) invoke('save_settings', { value: s }).catch((e) => console.error('save_settings', e));
   }, []);
-  if (!settings) return null;
   return <I18nProvider setting={settings.language}><App settings={settings} setSettings={setSettings} /></I18nProvider>;
 }
 
-createRoot(document.getElementById('root')!).render(<Root />);
+// index.html shows a start screen in #root; the first render replaces it, so
+// nothing is rendered before the settings are here.
+loadSettings().then((s) => {
+  applyTheme(s.theme);
+  createRoot(document.getElementById('root')!).render(<Root first={s} />);
+});
