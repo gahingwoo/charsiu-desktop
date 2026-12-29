@@ -20,7 +20,9 @@
   ${EndIf}
 !macroend
 
-; The account's shortcut in its folder VALUE, when it starts the copy in $R9
+; The account's shortcut in its folder VALUE, unless it starts the new copy.
+; Not "when it starts the old one": read from here, a target in another
+; account's AppData\Local becomes the same place in this account's.
 !macro DeleteOldShortcut VALUE
   ReadRegStr $R6 HKU "$R8\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" "${VALUE}"
   StrCpy $0 $R6 13
@@ -30,9 +32,10 @@
     ExpandEnvStrings $0 $0
     StrCpy $R6 "$0$R6"
   ${EndIf}
-  !insertmacro IsShortcutTarget "$R6\${PRODUCTNAME}.lnk" "$R9\${MAINBINARYNAME}.exe"
+  !insertmacro IsShortcutTarget "$R6\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
   Pop $0
-  ${If} $0 = 1
+  ${If} $R6 != ""
+  ${AndIf} $0 <> 1
     !insertmacro UnpinShortcut "$R6\${PRODUCTNAME}.lnk"
     Delete "$R6\${PRODUCTNAME}.lnk"
   ${EndIf}
