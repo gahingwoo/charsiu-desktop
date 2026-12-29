@@ -22,7 +22,14 @@
 
 ; The account's shortcut in its folder VALUE, when it starts the copy in $R9
 !macro DeleteOldShortcut VALUE
-  ReadRegStr $R6 HKU "$R8\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders" "${VALUE}"
+  ReadRegStr $R6 HKU "$R8\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" "${VALUE}"
+  StrCpy $0 $R6 13
+  ${If} $0 == "%USERPROFILE%" ; the account's, not this setup's
+    StrCpy $R6 $R6 "" 13
+    ReadRegStr $0 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$R8" "ProfileImagePath"
+    ExpandEnvStrings $0 $0
+    StrCpy $R6 "$0$R6"
+  ${EndIf}
   !insertmacro IsShortcutTarget "$R6\${PRODUCTNAME}.lnk" "$R9\${MAINBINARYNAME}.exe"
   Pop $0
   ${If} $0 = 1

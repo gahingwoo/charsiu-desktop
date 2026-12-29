@@ -60,9 +60,9 @@ function Test-Kept($h) {
     (Get-Content "$h\AppData\Local\charsiu\models\m.gguf") -eq 'a model'
 }
 function Test-NoOldCopy($h) {
-    -not (Test-Path "$h\AppData\Local\$name") -and
-    -not (Test-Path "$h\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\$name.lnk") -and
-    -not (Test-Path "$h\Desktop\$name.lnk")
+    $left = @("$h\AppData\Local\$name", "$h\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\$name.lnk", "$h\Desktop\$name.lnk") | Where-Object { Test-Path $_ }
+    if ($left) { Write-Host "still there: $($left -join ', ')" }
+    -not $left
 }
 Wait-Until 'cs-in is signed in' { Test-Path "Registry::HKEY_USERS\$($sids['cs-in'])\Software\$entry" }
 Wait-Until 'cs-out is signed out' { [gc]::Collect(); -not (Test-Path "Registry::HKEY_USERS\$($sids['cs-out'])") }
