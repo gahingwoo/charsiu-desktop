@@ -48,7 +48,13 @@ Windows:
    `irm https://raw.githubusercontent.com/gahingwoo/woa-rockchip-npu/main/win/charsiu-install.ps1 | iex`
 2. Run `charsiu-desktop_<version>_arm64-setup.exe` from the
    [latest release](https://github.com/gahingwoo/charsiu-desktop/releases/latest).
-   It installs for the current user.
+   It installs for every account of the computer (`%ProgramFiles%\Charsiu
+   Desktop`) and asks for an administrator once. To update, run the newer
+   setup.
+
+0.4.0 and older installed for one account. The new setup replaces that copy
+and keeps settings, chats and models. An account that was signed out loses its
+old copy when it first starts the new one.
 
 The NPU admits ordinary users from the first restart after either install.
 Until then the app answers on the CPU and offers Restart as administrator.

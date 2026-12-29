@@ -41,6 +41,18 @@ The app is a front end; it contains no model runtime.
   file (title, date, each turn, code blocks unchanged) to the path chosen in
   the save dialog.
 
+- On Windows the setup installs for the whole computer (`nsis.installMode`
+  `perMachine`: `%ProgramFiles%\Charsiu Desktop`, the uninstall entry in
+  HKLM, the Start menu of all users) and needs an administrator; `/S` is
+  silent, also as SYSTEM. The app writes nothing into its own folder:
+  settings and chats are in the data directory above, WebView2's data in
+  `%LOCALAPPDATA%\com.gahingwoo.charsiu-desktop`, models and charsiu's
+  configuration in `%LOCALAPPDATA%\charsiu`. There is no updater in the app.
+- 0.4.0 and older installed for one account (`%LOCALAPPDATA%\Charsiu
+  Desktop`, HKCU). `src-tauri/nsis-hooks.nsh` takes away the copies of the
+  accounts that are signed in when the setup runs, `src-tauri/src/old_copy.rs`
+  the copy of any other account at the app's first start there.
+
 Tauri 2 with the system web view (WebView2 on Windows 11, WebKitGTK on
 Linux), because the board has 4 GB of memory and charsiu needs most of it.
 The page is React with the
@@ -82,6 +94,8 @@ no MSI because WiX does not build arm64 installers. The Debian package is
 - builds the page and both packages;
 - `cargo test`: the stderr classifier, the zoo parser, SSE framing, a
   streamed reply against a stand-in server;
+- `windows-install`: the setup over the released 0.4.0 in three accounts, its
+  uninstaller, and the setup as SYSTEM (`.github/scripts/install-test.ps1`);
 - `cargo fmt --check` in the lint job. The "Apply rustfmt" workflow
   (`fmt.yml`, run by hand) formats and commits;
 - the `screenshots` job renders the page in Chrome against

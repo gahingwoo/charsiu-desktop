@@ -14,6 +14,8 @@
 - Windows 上服务通过 `charsiu.ps1` 启动（powershell.exe，然后 charsiu_serve.exe），两者放进一个作业对象，随程序一起结束。查找顺序：`%LOCALAPPDATA%\Programs\charsiu`（charsiu-install.ps1），`%ProgramFiles%\RK3576\npu`（RK3576 工具包），然后是 PATH（`charsiu.ps1`，或 `bin\charsiu.cmd` 上一级的那个）；也可以在设置里指定。NPU 环境变量（`CHARSIU_NPU` 等）由脚本根据用户配置设置，程序自己不设，所以配置里关掉 NPU 也会生效。
 - NPU 只允许管理员时（rknpu.sys 在设备启动时读取 UserAccess，所以安装后到重启之前都是这样），提示里有“以管理员身份重新启动”：程序通过 UAC 以 `--after-pid` 重新启动自己，新实例等旧实例退出（WebView2 不能在不同权限之间共用数据目录）。Linux 上服务在自己的进程组中运行，程序退出时停止。
 - 对话和设置是程序数据目录中的 JSON 文件（`%APPDATA%\com.gahingwoo.charsiu-desktop`、`~/.local/share/com.gahingwoo.charsiu-desktop`）。导出时写一个 Markdown 文件（标题、日期、每一轮对话，代码块保持原样），保存到保存对话框选择的位置。
+- Windows 上安装程序为整台电脑安装（`nsis.installMode` 为 `perMachine`：`%ProgramFiles%\Charsiu Desktop`，卸载项在 HKLM，开始菜单对所有用户可见），需要管理员权限；`/S` 为静默安装，也可以由 SYSTEM 运行。程序不往自己的文件夹写任何东西：设置和对话在上面的数据目录，WebView2 的数据在 `%LOCALAPPDATA%\com.gahingwoo.charsiu-desktop`，模型和 charsiu 的配置在 `%LOCALAPPDATA%\charsiu`。程序没有自动更新功能。
+- 0.4.0 及更早的版本只为一个帐户安装（`%LOCALAPPDATA%\Charsiu Desktop`，HKCU）。`src-tauri/nsis-hooks.nsh` 清除安装时已登录帐户的旧程序，`src-tauri/src/old_copy.rs` 在其他帐户第一次启动程序时清除它的那一份。
 
 使用 Tauri 2 和系统网页视图（Windows 11 上是 WebView2，Linux 上是 WebKitGTK），因为开发板只有 4 GB 内存，charsiu 需要其中大部分。页面使用 React 和 [PatternFly Chatbot](https://www.patternfly.org/patternfly-ai/chatbot/overview) 扩展，布局沿用其 “Fullscreen chatbot with docked navigation” 示例。消息栏下方的页脚显示后端、NPU 和 tokens/s，弹出框中有端口、模型、NPU 驱动状态、每个核心的忙碌数据和上一次回答的速度。设置项：模型、模型文件、主题、语言、回答设置、charsiu 程序、重启、报告问题、关于。“关于”框、“报告问题”（日志中去掉个人信息）、主题（深色跟随系统）和文字选择规则与 Maskrom Studio 共用。界面文字在 `src/messages.ts`。
 
@@ -41,6 +43,7 @@ Linux 需要 `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev`�
 
 - 构建页面和两个安装包；
 - `cargo test`：stderr 分类、zoo 解析、SSE 分帧、对模拟服务器的一次流式回答；
+- `windows-install`：在三个帐户中从已发布的 0.4.0 升级，卸载，再以 SYSTEM 身份安装（`.github/scripts/install-test.ps1`）；
 - lint 作业中运行 `cargo fmt --check`。“Apply rustfmt” 工作流（`fmt.yml`，手动运行）会格式化并提交；
 - `screenshots` 作业在 Chrome 中针对 `scripts/mock-tauri.js`（程序命令的模拟）渲染页面。本地运行：`npm run shots`，用 `CHROME=` 指向 Chrome。
 

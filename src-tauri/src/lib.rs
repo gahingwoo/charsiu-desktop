@@ -8,6 +8,7 @@ mod export;
 mod http;
 mod models;
 mod npu;
+mod old_copy;
 mod parse;
 mod proc;
 mod store;
@@ -220,6 +221,7 @@ async fn export_markdown(
 
 pub fn run() {
     elevate::wait_for_previous();
+    old_copy::remove();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(App::default())
