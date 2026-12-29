@@ -26,19 +26,23 @@ Check 'the setup asks for an administrator' $raw.Contains('level="requireAdminis
 # --- 0.4.0 in three accounts: this one, one that stays signed in, one that does not
 $pw = "Aa1!$([guid]::NewGuid().ToString('N').Substring(0, 10))"
 $sec = ConvertTo-SecureString $pw -AsPlainText -Force
-function As($user, $file, $arguments) {
+# Start-Process hands down this account's environment, so the folders are set again
+function As($user, $line) {
     $c = New-Object Management.Automation.PSCredential("$env:COMPUTERNAME\$user", $sec)
-    Start-Process $file -ArgumentList $arguments -Credential $c -LoadUserProfile -WorkingDirectory $t -PassThru
+    $l = "C:\Users\$user\AppData\Local"
+    Set-Content "$t\$user.cmd" "@set LOCALAPPDATA=$l", "@set APPDATA=C:\Users\$user\AppData\Roaming", "@set USERPROFILE=C:\Users\$user", "@set TEMP=$l\Temp", "@set TMP=$l\Temp", $line, '@exit /b %errorlevel%'
+    $p = Start-Process "$env:WINDIR\System32\cmd.exe" "/c $t\$user.cmd" -Credential $c -LoadUserProfile -WorkingDirectory $t -PassThru
+    $null = $p.Handle
+    $p
 }
-$ps = "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
 $homes = @($env:USERPROFILE)
 $sids = @{}
 Start-Process "$t\old.exe" /S -Wait
 foreach ($u in 'cs-in', 'cs-out') {
     $sids[$u] = (New-LocalUser $u -Password $sec).SID.Value
     Add-LocalGroupMember -SID S-1-5-32-545 -Member $u
-    if ($u -eq 'cs-in') { $stay = As $u $ps '-NoProfile -Command Start-Sleep 900'; $null = $stay.Handle }
-    $p = As $u "$t\old.exe" '/S'; $null = $p.Handle; $p.WaitForExit()
+    $p = As $u "start `"`" /wait $t\old.exe /S"; $p.WaitForExit()
+    Write-Host "0.4.0 as ${u}: exit code $($p.ExitCode)"
     $homes += "C:\Users\$u"
 }
 foreach ($h in $homes) {
@@ -49,6 +53,7 @@ foreach ($h in $homes) {
     Set-Content "$d\kept.json" 'a chat'
     Set-Content "$h\AppData\Local\charsiu\models\m.gguf" 'a model'
 }
+$stay = As 'cs-in' 'ping -n 900 127.0.0.1 >nul'
 function Test-Kept($h) {
     (Test-Path "$h\AppData\Roaming\com.gahingwoo.charsiu-desktop\settings.json") -and
     (Get-Content "$h\AppData\Roaming\com.gahingwoo.charsiu-desktop\kept.json") -eq 'a chat' -and
@@ -59,7 +64,7 @@ function Test-NoOldCopy($h) {
     -not (Test-Path "$h\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\$name.lnk") -and
     -not (Test-Path "$h\Desktop\$name.lnk")
 }
-Check 'cs-in is signed in' (Test-Path "Registry::HKEY_USERS\$($sids['cs-in'])\Software\$entry")
+Wait-Until 'cs-in is signed in' { Test-Path "Registry::HKEY_USERS\$($sids['cs-in'])\Software\$entry" }
 Wait-Until 'cs-out is signed out' { [gc]::Collect(); -not (Test-Path "Registry::HKEY_USERS\$($sids['cs-out'])") }
 
 # --- the upgrade, with this account's old copy open
@@ -78,10 +83,10 @@ Check 'no entry left for cs-in' (-not (Test-Path "Registry::HKEY_USERS\$($sids['
 
 # --- the account that was signed out: the app's first start there
 Check 'cs-out still has its old copy' (Test-Path "$($homes[2])\AppData\Local\$name\charsiu-desktop.exe")
-$p = As 'cs-out' $exe ' '
+$null = As 'cs-out' "start `"`" `"$exe`""
 Wait-Until 'one copy left for cs-out' { Test-NoOldCopy $homes[2] }
 Check 'the data of cs-out is kept' (Test-Kept $homes[2])
-if (-not $p.HasExited) { Stop-Process $p.Id -Force }
+Get-Process charsiu-desktop -ErrorAction SilentlyContinue | Stop-Process -Force
 
 # --- the app runs and writes nothing beside itself
 $p = Start-Process $exe -PassThru
@@ -101,4 +106,4 @@ Register-ScheduledTask 'install-test' -User 'S-1-5-18' -RunLevel Highest -Action
 Start-ScheduledTask 'install-test'
 Wait-Until 'SYSTEM installed it for the whole computer' { (Test-Path $exe) -and (Test-Path "HKLM:\SOFTWARE\$entry") -and (Test-Path $startMenu) -and (Get-ScheduledTask 'install-test').State -eq 'Ready' }
 Check "its exit code" ((Get-ScheduledTaskInfo 'install-test').LastTaskResult -eq 0)
-Stop-Process $stay.Id -Force
+Get-Process ping -ErrorAction SilentlyContinue | Stop-Process -Force
