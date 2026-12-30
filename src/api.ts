@@ -36,6 +36,8 @@ export interface Core { name: string; state?: string | null; busy?: number | nul
 export interface NpuStatus {
   platform: 'windows' | 'linux' | string;
   device: string;
+  /** Windows: 'rk3576', 'rk3588' */
+  soc?: string | null;
   problem?: number | null;
   driverLoaded?: boolean | null;
   cores: Core[];
@@ -57,10 +59,12 @@ export interface Settings {
   charsiuPath: string;
   /** a model path, '' = what charsiu's config names */
   model: string;
+  /** RK3576: some layers at 8 bits, slower */
+  accurate: boolean;
 }
 
 export const DEFAULTS: Settings = {
-  temperature: 0, maxTokens: 512, system: '', language: '', theme: 'system', charsiuPath: '', model: '',
+  temperature: 0, maxTokens: 512, system: '', language: '', theme: 'system', charsiuPath: '', model: '', accurate: false,
 };
 
 export interface Stats { tokens: number; ttft: number | null; tps: number | null; finish: string }

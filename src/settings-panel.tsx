@@ -33,9 +33,9 @@ const PlainTextSettingsForm = ({ fields }: PlainTextSettingsFormProps) => (
 
 export interface ModelChoice { value: string; label: string }
 
-export function SettingsPanel({ settings, setSettings, models, model, onModel, canRestart, onClose, onManageModels, onAdvanced, onRestart, onReport, onAbout }: {
+export function SettingsPanel({ settings, setSettings, models, model, onModel, canChooseAccuracy, onAccurate, canRestart, onClose, onManageModels, onAdvanced, onRestart, onReport, onAbout }: {
   settings: Settings; setSettings: (s: Settings) => void;
-  models: ModelChoice[]; model: string; onModel: (v: string) => void; canRestart: boolean;
+  models: ModelChoice[]; model: string; onModel: (v: string) => void; canChooseAccuracy: boolean; onAccurate: (v: boolean) => void; canRestart: boolean;
   onClose: () => void; onManageModels: () => void; onAdvanced: () => void; onRestart: () => void; onReport: () => void; onAbout: () => void;
 }) {
   const { t } = useI18n();
@@ -46,7 +46,7 @@ export function SettingsPanel({ settings, setSettings, models, model, onModel, c
     window.requestAnimationFrame(() => closeButtonRef.current?.focus());
   }, []);
 
-  const dropdownField = (id: string, label: string, value: string, options: ModelChoice[], onSelect: (v: string) => void) => (
+  const dropdownField = (id: string, label: string, value: string, options: ModelChoice[], onSelect: (v: string) => void, isDisabled = false) => (
     <Dropdown
       isOpen={openDropdown === id}
       onSelect={(_event, selectedValue) => {
@@ -63,6 +63,7 @@ export function SettingsPanel({ settings, setSettings, models, model, onModel, c
           ref={toggleRef}
           onClick={() => setOpenDropdown(openDropdown === id ? undefined : id)}
           isExpanded={openDropdown === id}
+          isDisabled={isDisabled}
           aria-label={`${options.find((o) => o.value === value)?.label ?? value}, ${label}`}
         >
           {options.find((o) => o.value === value)?.label ?? value}
@@ -82,6 +83,15 @@ export function SettingsPanel({ settings, setSettings, models, model, onModel, c
   const fields = [
     { id: 'model', label: t('model.label'), field: dropdownField('model', t('model.label'), model, models, onModel) },
     { id: 'models', label: t('settings.modelFiles'), field: <Button id="models" onClick={onManageModels}>{t('settings.manage')}</Button> },
+    // charsiu's choice on an RK3576 only; it starts charsiu again
+    ...(canChooseAccuracy ? [{
+      id: 'accurate',
+      label: t('settings.accuracy'),
+      field: dropdownField('accurate', t('settings.accuracy'), settings.accurate ? 'yes' : 'no', [
+        { value: 'no', label: t('settings.accuracyFast') },
+        { value: 'yes', label: t('settings.accuracyHigh') },
+      ], (v) => { if ((v === 'yes') !== !!settings.accurate) onAccurate(v === 'yes'); }, !canRestart),
+    }] : []),
     {
       id: 'theme',
       label: t('settings.theme'),

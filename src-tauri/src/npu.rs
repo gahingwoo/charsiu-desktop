@@ -35,6 +35,8 @@ pub struct NpuStatus {
     pub platform: String,
     /// "started", "problem", "absent" (Windows); "present", "absent" (Linux)
     pub device: String,
+    /// Windows: "rk3576", "rk3588", when the board has that NPU
+    pub soc: Option<String>,
     /// Windows: the PnP problem code when device == "problem"
     pub problem: Option<u32>,
     /// Linux: rocket is loaded
@@ -101,10 +103,13 @@ pub fn status() -> NpuStatus {
         platform: "windows".into(),
         ..Default::default()
     };
-    let dev = match win::devnode("ACPI\\RKCP3576\\0") {
-        win::Dev::Absent => win::devnode("ACPI\\RKCP3588\\0"),
-        d => d,
+    let (dev, soc) = match win::devnode("ACPI\\RKCP3576\\0") {
+        win::Dev::Absent => (win::devnode("ACPI\\RKCP3588\\0"), "rk3588"),
+        d => (d, "rk3576"),
     };
+    if !matches!(dev, win::Dev::Absent) {
+        s.soc = Some(soc.into());
+    }
     match dev {
         win::Dev::Absent => s.device = "absent".into(),
         win::Dev::Started => s.device = "started".into(),

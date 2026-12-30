@@ -115,10 +115,11 @@ async fn backend_start(
     app: AppHandle,
     charsiu: String,
     model: Option<String>,
+    accurate: bool,
 ) -> Result<(), String> {
     let b = app.state::<App>().backend.clone();
     let model = model.filter(|m| !m.is_empty());
-    blocking(move || b.start(&app, &charsiu, model)).await
+    blocking(move || b.start(&app, &charsiu, model, accurate)).await
 }
 
 #[tauri::command]

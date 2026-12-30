@@ -109,7 +109,7 @@ impl Backend {
         drop(p);
     }
 
-    pub fn start(&self, app: &AppHandle, charsiu: &str, model: Option<String>) {
+    pub fn start(&self, app: &AppHandle, charsiu: &str, model: Option<String>, accurate: bool) {
         self.stop(app);
         let mut g = self.0.lock().unwrap();
         g.log.clear();
@@ -129,6 +129,9 @@ impl Backend {
         if let Some(m) = &model {
             c.env("CHARSIU_MODEL", m);
         }
+        // the RK3576's choice between speed and accuracy, as the settings
+        // show it; charsiu.ps1 reads it, over [npu] accurate in config.ini
+        c.env("CHARSIU_ACCURATE", if accurate { "1" } else { "0" });
         push_log(
             &mut g.log,
             format!("$ {} serve --host 127.0.0.1 --port 0", front.display()),

@@ -185,7 +185,7 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
     if (!tauri()) return;
     const s = settingsRef.current;
     const m = model === undefined ? s.model : model;
-    invoke('backend_start', { charsiu: s.charsiuPath, model: m || null }).catch((e) => console.error('backend_start', e));
+    invoke('backend_start', { charsiu: s.charsiuPath, model: m || null, accurate: !!s.accurate }).catch((e) => console.error('backend_start', e));
   }, []);
 
   const refreshModels = useCallback(async () => {
@@ -687,6 +687,8 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
                   <SettingsPanel
                     settings={settings} setSettings={(s) => { settingsRef.current = s; setSettings(s); }}
                     models={modelChoices} model={selectedPath} onModel={(v) => onSelectModel(undefined, v)}
+                    canChooseAccuracy={npu?.soc === 'rk3576'}
+                    onAccurate={(v) => { const s = { ...settingsRef.current, accurate: v }; settingsRef.current = s; setSettings(s); startBackend(); }}
                     canRestart={!generating} onClose={closeSettings}
                     onManageModels={() => setDialog('models')} onAdvanced={() => setDialog('settings')}
                     onRestart={() => startBackend()} onReport={() => setDialog('log')} onAbout={() => setDialog('about')}
