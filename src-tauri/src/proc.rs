@@ -52,8 +52,9 @@ fn candidates() -> Vec<PathBuf> {
 /// Where the front door is looked for on Windows, in this order:
 /// - `%LOCALAPPDATA%\Programs\charsiu\charsiu.ps1`, charsiu-install.ps1's
 ///   per-user install, which someone installed on purpose;
-/// - `%ProgramFiles%\RK3576\npu\charsiu.ps1`, the RK3576 tools' copy
-///   (woa-rk3576 tools/rk3576-tools; Maskrom Studio installs it);
+/// - `%ProgramFiles%\Rockchip Tools\npu\charsiu.ps1`, the Rockchip Tools' copy;
+/// - `%ProgramFiles%\RK3576\npu\charsiu.ps1`, the same tools before they were
+///   renamed. Where both exist the old name is a junction to the new folder;
 /// - on PATH, a `charsiu.ps1`, or the `charsiu.ps1` one folder above a
 ///   `bin\charsiu.cmd` (both installs put only that shim on PATH, and the
 ///   app runs the script itself, not through cmd).
@@ -70,7 +71,9 @@ pub(crate) fn windows_candidates(
         v.push(l.join("Programs").join("charsiu").join("charsiu.ps1"));
     }
     if let Some(pf) = program_files {
-        v.push(pf.join("RK3576").join("npu").join("charsiu.ps1"));
+        for d in ["Rockchip Tools", "RK3576"] {
+            v.push(pf.join(d).join("npu").join("charsiu.ps1"));
+        }
     }
     for d in path {
         v.push(d.join("charsiu.ps1"));
@@ -423,6 +426,14 @@ mod tests {
     }
 
     #[test]
+    fn the_rockchip_tools_before_their_old_name() {
+        let t = Tmp::new("renamed");
+        tools(&t);
+        let new = t.file(&["Program Files", "Rockchip Tools", "npu", "charsiu.ps1"]);
+        assert_eq!(find(&t, &[]), Some(new));
+    }
+
+    #[test]
     fn the_users_own_install_comes_first() {
         let t = Tmp::new("both");
         tools(&t);
@@ -466,10 +477,12 @@ mod tests {
             &[PathBuf::from("Q")],
         );
         let l = PathBuf::from("L").join("Programs");
-        let p = PathBuf::from("P").join("RK3576");
-        assert_eq!(v.len(), 3);
+        let p = PathBuf::from("P");
+        assert_eq!(v.len(), 4);
         assert_eq!(v[0], l.join("charsiu").join("charsiu.ps1"));
-        assert_eq!(v[1], p.join("npu").join("charsiu.ps1"));
-        assert_eq!(v[2], PathBuf::from("Q").join("charsiu.ps1"));
+        let npu = |d: &str| p.join(d).join("npu").join("charsiu.ps1");
+        assert_eq!(v[1], npu("Rockchip Tools"));
+        assert_eq!(v[2], npu("RK3576"));
+        assert_eq!(v[3], PathBuf::from("Q").join("charsiu.ps1"));
     }
 }
