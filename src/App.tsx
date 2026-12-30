@@ -34,6 +34,7 @@ import type { T } from './i18n-core';
 import { applyTheme, followSystem } from './theme';
 import { AboutModal, ConfirmDelete, LogModal, RenameModal, SettingsModal } from './dialogs';
 import { SettingsPanel } from './settings-panel';
+import { forModel } from './history';
 import { ModelsModal } from './models';
 import botAvatar from '../src-tauri/icons/128x128.png';
 import userAvatar from './user-avatar.svg';
@@ -291,7 +292,7 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
     const s = settingsRef.current;
     const msgs: Array<{ role: string; content: string }> = [];
     if (s.system.trim()) msgs.push({ role: 'system', content: s.system.trim() });
-    for (const m of history) if (!m.error && m.content) msgs.push({ role: m.role, content: m.content });
+    msgs.push(...forModel(history.filter((m) => !m.error && m.content)));
     return {
       model: 'charsiu', messages: msgs, stream: true,
       max_tokens: Math.max(1, Math.min(4096, Number(s.maxTokens) || DEFAULTS.maxTokens)),
