@@ -59,12 +59,12 @@ export interface Settings {
   charsiuPath: string;
   /** a model path, '' = what charsiu's config names */
   model: string;
-  /** RK3576: some layers at 8 bits, slower */
-  accurate: boolean;
+  /** RK3576: some layers at 8 bits, slower; null leaves it to charsiu */
+  accurate: boolean | null;
 }
 
 export const DEFAULTS: Settings = {
-  temperature: 0, maxTokens: 512, system: '', language: '', theme: 'system', charsiuPath: '', model: '', accurate: false,
+  temperature: 0, maxTokens: 512, system: '', language: '', theme: 'system', charsiuPath: '', model: '', accurate: null,
 };
 
 export interface Stats { tokens: number; ttft: number | null; tps: number | null; finish: string }

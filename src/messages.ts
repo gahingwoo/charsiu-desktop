@@ -91,6 +91,7 @@ export const MESSAGES: Dict = {
   "settings.language": { en: "Language", 'zh-CN': "语言" },
   "settings.langAuto": { en: "Follow the system", 'zh-CN': "跟随系统" },
   "settings.accuracy": { en: "Speed or accuracy", 'zh-CN': "速度或准确度" },
+  "settings.accuracyAuto": { en: "Automatic", 'zh-CN': "自动" },
   "settings.accuracyFast": { en: "Faster", 'zh-CN': "更快" },
   "settings.accuracyHigh": { en: "More accurate, about 10% slower", 'zh-CN': "更准确，大约慢 10%" },
   "settings.theme": { en: "Theme", 'zh-CN': "主题" },

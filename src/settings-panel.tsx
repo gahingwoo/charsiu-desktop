@@ -35,7 +35,7 @@ export interface ModelChoice { value: string; label: string }
 
 export function SettingsPanel({ settings, setSettings, models, model, onModel, canChooseAccuracy, onAccurate, canRestart, onClose, onManageModels, onAdvanced, onRestart, onReport, onAbout }: {
   settings: Settings; setSettings: (s: Settings) => void;
-  models: ModelChoice[]; model: string; onModel: (v: string) => void; canChooseAccuracy: boolean; onAccurate: (v: boolean) => void; canRestart: boolean;
+  models: ModelChoice[]; model: string; onModel: (v: string) => void; canChooseAccuracy: boolean; onAccurate: (v: boolean | null) => void; canRestart: boolean;
   onClose: () => void; onManageModels: () => void; onAdvanced: () => void; onRestart: () => void; onReport: () => void; onAbout: () => void;
 }) {
   const { t } = useI18n();
@@ -80,6 +80,7 @@ export function SettingsPanel({ settings, setSettings, models, model, onModel, c
     </Dropdown>
   );
 
+  const accuracy = settings.accurate == null ? 'auto' : settings.accurate ? 'yes' : 'no';
   const fields = [
     { id: 'model', label: t('model.label'), field: dropdownField('model', t('model.label'), model, models, onModel) },
     { id: 'models', label: t('settings.modelFiles'), field: <Button id="models" onClick={onManageModels}>{t('settings.manage')}</Button> },
@@ -87,10 +88,11 @@ export function SettingsPanel({ settings, setSettings, models, model, onModel, c
     ...(canChooseAccuracy ? [{
       id: 'accurate',
       label: t('settings.accuracy'),
-      field: dropdownField('accurate', t('settings.accuracy'), settings.accurate ? 'yes' : 'no', [
+      field: dropdownField('accurate', t('settings.accuracy'), accuracy, [
+        { value: 'auto', label: t('settings.accuracyAuto') },
         { value: 'no', label: t('settings.accuracyFast') },
         { value: 'yes', label: t('settings.accuracyHigh') },
-      ], (v) => { if ((v === 'yes') !== !!settings.accurate) onAccurate(v === 'yes'); }, !canRestart),
+      ], (v) => { if (v !== accuracy) onAccurate(v === 'auto' ? null : v === 'yes'); }, !canRestart),
     }] : []),
     {
       id: 'theme',

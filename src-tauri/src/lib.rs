@@ -115,7 +115,7 @@ async fn backend_start(
     app: AppHandle,
     charsiu: String,
     model: Option<String>,
-    accurate: bool,
+    accurate: Option<bool>,
 ) -> Result<(), String> {
     let b = app.state::<App>().backend.clone();
     let model = model.filter(|m| !m.is_empty());

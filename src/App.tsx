@@ -185,7 +185,7 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
     if (!tauri()) return;
     const s = settingsRef.current;
     const m = model === undefined ? s.model : model;
-    invoke('backend_start', { charsiu: s.charsiuPath, model: m || null, accurate: !!s.accurate }).catch((e) => console.error('backend_start', e));
+    invoke('backend_start', { charsiu: s.charsiuPath, model: m || null, accurate: s.accurate ?? null }).catch((e) => console.error('backend_start', e));
   }, []);
 
   const refreshModels = useCallback(async () => {
