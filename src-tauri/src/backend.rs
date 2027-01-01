@@ -299,6 +299,7 @@ pub fn apply(s: &mut Snapshot, ev: Line) -> Option<u16> {
         Line::Ready { port, .. } => {
             s.state = "ready".into();
             s.port = Some(port);
+            free(s);
             if let Some(t) = s.total {
                 s.staged = Some(t);
             }
@@ -333,11 +334,20 @@ pub fn apply(s: &mut Snapshot, ev: Line) -> Option<u16> {
         Line::NpuOff => s.npu = "off".into(),
         Line::AdminNeeded => s.npu_problem = Some("admin".into()),
         Line::DriverMissing => s.npu_problem = Some("driver".into()),
+        Line::NpuBusy => s.npu_problem = Some("busy".into()),
+        Line::NpuFree => free(s),
         Line::NoModel => s.problem = Some("no_model".into()),
         Line::ModelMissing => s.problem = Some("model_missing".into()),
         Line::NotBuilt => s.problem = Some("not_built".into()),
     }
     None
+}
+
+/// Nothing else has the NPU any more.
+fn free(s: &mut Snapshot) {
+    if s.npu_problem.as_deref() == Some("busy") {
+        s.npu_problem = None;
+    }
 }
 
 #[cfg(test)]
@@ -374,6 +384,21 @@ mod tests {
         assert_eq!(s.state, "ready");
         assert_eq!(s.port, Some(51234));
         assert_eq!(s.staged, Some(113));
+    }
+
+    #[test]
+    fn a_busy_npu_is_said_until_it_is_free() {
+        let mut s = starting();
+        feed(
+            &mut s,
+            &["charsiu: the NPU is in use by another charsiu; waiting for it to finish (Ctrl-C to give up)"],
+        );
+        assert_eq!(
+            (s.state.as_str(), s.npu_problem.as_deref()),
+            ("starting", Some("busy"))
+        );
+        feed(&mut s, &["charsiu: the NPU is free; going on"]);
+        assert_eq!(s.npu_problem, None);
     }
 
     #[test]

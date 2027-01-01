@@ -21,6 +21,10 @@ pub enum Line {
     AdminNeeded,
     /// the NPU device is not there (Windows error 2, or the Linux node)
     DriverMissing,
+    /// another process has the NPU, and charsiu waits for it
+    NpuBusy,
+    /// that process has let go of it
+    NpuFree,
     /// the front door found no model to serve
     NoModel,
     /// the model the front door was given is not on disk
@@ -44,6 +48,12 @@ pub fn classify(line: &str) -> Option<Line> {
     // the front door's own warning, before charsiu_serve tries
     if l.contains("lets only administrators use the NPU") {
         return Some(Line::AdminNeeded);
+    }
+    if l.starts_with("charsiu: the NPU is in use by another") {
+        return Some(Line::NpuBusy);
+    }
+    if l.starts_with("charsiu: the NPU is free") {
+        return Some(Line::NpuFree);
     }
     if l.contains("no NPU; staying on the CPU") {
         return Some(Line::NpuOff);
@@ -360,6 +370,20 @@ mod tests {
         assert_eq!(
             classify("charsiu: cannot open \\\\.\\RKNPU (Windows error 2): is rknpu.sys installed and the NPU enabled in the firmware setup?"),
             Some(Line::DriverMissing)
+        );
+    }
+
+    #[test]
+    fn npu_of_another_process() {
+        for l in [
+            "charsiu: the NPU is in use by another process: rknpumcdm (MCDM, physical addressing) lets one process use the NPU at a time; waiting for it to finish (Ctrl-C to give up; CHARSIU_NPU_WAIT=0 does not wait)",
+            "charsiu: the NPU is in use by another charsiu (pid 812); waiting for it to finish (Ctrl-C to give up)",
+        ] {
+            assert_eq!(classify(l), Some(Line::NpuBusy));
+        }
+        assert_eq!(
+            classify("charsiu: the NPU is free; going on"),
+            Some(Line::NpuFree)
         );
     }
 

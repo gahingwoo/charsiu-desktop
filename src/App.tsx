@@ -68,6 +68,7 @@ export const modelName = (p: string) => base(p).replace(/\.gguf$/i, '');
 // ---- words for the state ---------------------------------------------------------
 
 export function stateText(b: Snapshot, t: T): string {
+  if (b.npuProblem === 'busy') return t('state.busy');
   if (b.state === 'loading' && b.port) return t('state.ready');
   if (b.state === 'loading' && b.total) return t('state.loadingN', { n: b.staged || 0, total: b.total });
   return t(`state.${b.state || 'stopped'}`);
@@ -497,7 +498,9 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
   }
 
   if (backend.state === 'starting' || backend.state === 'loading') {
-    if (!serving) {
+    if (backend.npuProblem === 'busy') {
+      notices.push(<ChatbotAlert key="busy" variant="warning" title={t('problem.npuBusy')}><p>{t(win ? 'problem.npuBusyWin' : 'problem.npuBusyLinux')}</p></ChatbotAlert>);
+    } else if (!serving) {
       notices.push(
         <ChatbotAlert key="loading" variant="info" title={t('state.loadingTitle')}>
           <p>{t('loading.body')}</p>
