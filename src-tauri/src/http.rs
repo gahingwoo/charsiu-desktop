@@ -164,9 +164,7 @@ pub fn greeting(port: u16, wait: Duration) -> Greeting {
     let _ = s.set_read_timeout(Some(wait));
     let ask = format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
     let mut all = Vec::new();
-    if s.write_all(ask.as_bytes()).is_err()
-        || s.take(64 * 1024).read_to_end(&mut all).is_err()
-    {
+    if s.write_all(ask.as_bytes()).is_err() || s.take(64 * 1024).read_to_end(&mut all).is_err() {
         return Greeting::Other;
     }
     read_greeting(&String::from_utf8_lossy(&all))
