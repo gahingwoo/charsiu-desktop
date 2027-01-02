@@ -8,6 +8,8 @@ export interface Snapshot {
   state: 'stopped' | 'starting' | 'loading' | 'ready' | 'failed';
   port?: number | null;
   model?: string | null;
+  /** a service somebody else started answers, with its own model */
+  shared?: boolean;
   served?: string | null;
   context?: number | null;
   staged?: number | null;

@@ -3,16 +3,25 @@
 // `charsiu serve`, started and watched. The app is only a front end: the
 // model, the NPU and the HTTP server are charsiu's, on 127.0.0.1 and a port
 // the server picks itself (--port 0) and announces on stderr.
+//
+// One process at a time can use the NPU. When a charsiu service is on at the
+// usual port (`charsiu serve`, or the NPU page of Rockchip Tools), a second
+// server would wait for it without an end, so the app uses that one: it takes
+// requests in turn. When the service ends, the app starts its own.
 
+use crate::http::{greeting, Greeting};
 use crate::parse::{classify, Line};
 use crate::proc::{self, Proc};
 use serde::Serialize;
 use std::collections::VecDeque;
 use std::io::Read;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
 const LOG_LINES: usize = 200;
+/// where `charsiu serve` listens when nobody says otherwise
+const SERVICE: u16 = 11434;
 
 #[derive(Serialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +31,8 @@ pub struct Snapshot {
     pub port: Option<u16>,
     /// the model asked for (a path), if the app chose one
     pub model: Option<String>,
+    /// the server is a service somebody else started, not this app's
+    pub shared: bool,
     /// what the server says it serves (GET /health)
     pub served: Option<String>,
     pub context: Option<u64>,
@@ -43,6 +54,15 @@ struct Inner {
     snap: Snapshot,
     log: VecDeque<String>,
     generation: u64,
+    asked: Asked,
+}
+
+/// What the page asked for, to start again with.
+#[derive(Clone, Default)]
+struct Asked {
+    charsiu: String,
+    model: Option<String>,
+    accurate: Option<bool>,
 }
 
 #[derive(Clone)]
@@ -59,6 +79,7 @@ impl Default for Backend {
             },
             log: VecDeque::new(),
             generation: 0,
+            asked: Asked::default(),
         })))
     }
 }
@@ -121,6 +142,20 @@ impl Backend {
         g.log.clear();
         let gen = g.generation;
         g.snap.model = model.clone();
+        g.asked = Asked {
+            charsiu: charsiu.to_string(),
+            model: model.clone(),
+            accurate,
+        };
+        drop(g);
+        if let Greeting::Charsiu { model, context } = greeting(SERVICE, Duration::from_secs(2)) {
+            self.share(gen, app, model, context);
+            return;
+        }
+        let mut g = self.0.lock().unwrap();
+        if g.generation != gen {
+            return;
+        }
         let front = match proc::charsiu_path(charsiu) {
             Ok(p) => p,
             Err(e) => {
@@ -174,6 +209,80 @@ impl Backend {
         }
     }
 
+    /// Use the service, and watch it: with its end the app's own server starts.
+    fn share(&self, gen: u64, app: &AppHandle, model: String, context: Option<u64>) {
+        {
+            let mut g = self.0.lock().unwrap();
+            if g.generation != gen {
+                return;
+            }
+            push_log(
+                &mut g.log,
+                format!("using the charsiu service on port {SERVICE} (model {model})"),
+            );
+            shared(&mut g.snap, model, context);
+            Self::emit(app, &g.snap);
+        }
+        let me = self.clone();
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let mut gone = 0;
+            while gone < 2 {
+                std::thread::sleep(Duration::from_secs(2));
+                if !me.is_now(gen) {
+                    return;
+                }
+                // one question at a time, however long an answer before it
+                // takes: a full queue of them would look like no server
+                match greeting(SERVICE, Duration::from_secs(900)) {
+                    Greeting::Charsiu { model, context } => {
+                        gone = 0;
+                        let mut g = me.0.lock().unwrap();
+                        if g.generation == gen && g.snap.served.as_deref() != Some(&model) {
+                            shared(&mut g.snap, model, context);
+                            Self::emit(&app, &g.snap);
+                        }
+                    }
+                    _ => gone += 1,
+                }
+            }
+            me.again(gen, &app);
+        });
+    }
+
+    /// The app's own server waits for the NPU: when a service has it and is
+    /// ready, use that.
+    fn wait_for_service(&self, gen: u64, app: &AppHandle) {
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            {
+                let g = self.0.lock().unwrap();
+                if g.generation != gen || g.snap.npu_problem.as_deref() != Some("busy") {
+                    return;
+                }
+            }
+            if let Greeting::Charsiu { .. } = greeting(SERVICE, Duration::from_secs(30)) {
+                self.again(gen, app);
+                return;
+            }
+        }
+    }
+
+    fn is_now(&self, gen: u64) -> bool {
+        self.0.lock().unwrap().generation == gen
+    }
+
+    fn again(&self, gen: u64, app: &AppHandle) {
+        let asked = {
+            let g = self.0.lock().unwrap();
+            if g.generation != gen {
+                return;
+            }
+            g.asked.clone()
+        };
+        self.start(app, &asked.charsiu, asked.model, asked.accurate);
+    }
+
     /// Read one of the child's outputs line by line. The stderr reader also
     /// notices the end: EOF there means the server is gone.
     fn read(&self, mut r: impl Read, gen: u64, app: &AppHandle, is_err: bool) {
@@ -212,6 +321,11 @@ impl Backend {
         }
         push_log(&mut g.log, l.to_string());
         let Some(ev) = classify(l) else { return };
+        if ev == Line::NpuBusy {
+            let me = self.clone();
+            let app = app.clone();
+            std::thread::spawn(move || me.wait_for_service(gen, &app));
+        }
         if let Some(port) = apply(&mut g.snap, ev) {
             let me = self.clone();
             let app = app.clone();
@@ -341,6 +455,15 @@ pub fn apply(s: &mut Snapshot, ev: Line) -> Option<u16> {
         Line::NotBuilt => s.problem = Some("not_built".into()),
     }
     None
+}
+
+/// A service answers for the app. Whether it uses the NPU it does not say.
+fn shared(s: &mut Snapshot, model: String, context: Option<u64>) {
+    s.state = "ready".into();
+    s.port = Some(SERVICE);
+    s.shared = true;
+    s.served = Some(model);
+    s.context = context;
 }
 
 /// Nothing else has the NPU any more.

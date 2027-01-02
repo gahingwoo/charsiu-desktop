@@ -140,6 +140,51 @@ pub fn get_json(port: u16, path: &str) -> Result<serde_json::Value, String> {
     serde_json::from_str(&b).map_err(|e| format!("not JSON: {e}"))
 }
 
+/// Who answers on a port.
+#[derive(Debug, PartialEq)]
+pub enum Greeting {
+    /// nothing listens there
+    Nobody,
+    /// something listens, and is silent or not charsiu
+    Other,
+    Charsiu {
+        model: String,
+        context: Option<u64>,
+    },
+}
+
+/// `GET /` of charsiu_serve says `charsiu, model NAME, context N`. It serves one
+/// request at a time, so a busy one answers late: up to `wait`.
+pub fn greeting(port: u16, wait: Duration) -> Greeting {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    // Windows tries a closed port for two seconds; a listener takes it at once
+    let Ok(mut s) = TcpStream::connect_timeout(&addr, Duration::from_millis(400)) else {
+        return Greeting::Nobody;
+    };
+    let _ = s.set_read_timeout(Some(wait));
+    let ask = format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
+    let mut all = Vec::new();
+    if s.write_all(ask.as_bytes()).is_err()
+        || s.take(64 * 1024).read_to_end(&mut all).is_err()
+    {
+        return Greeting::Other;
+    }
+    read_greeting(&String::from_utf8_lossy(&all))
+}
+
+fn read_greeting(reply: &str) -> Greeting {
+    let named = reply.lines().find_map(|l| {
+        let (model, n) = l
+            .strip_prefix("charsiu, model ")?
+            .rsplit_once(", context ")?;
+        Some((model.to_string(), n.trim().parse().ok()))
+    });
+    match named {
+        Some((model, context)) => Greeting::Charsiu { model, context },
+        None => Greeting::Other,
+    }
+}
+
 /// The message of an OpenAI-style error body, or the body itself.
 fn error_message(status: u16, body: &str) -> String {
     let m = serde_json::from_str::<serde_json::Value>(body)
@@ -236,6 +281,18 @@ pub fn chat(port: u16, body: &str, emit: &dyn Fn(ChatEvent)) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn who_answers() {
+        assert_eq!(
+            read_greeting("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\ncharsiu, model a, context b.gguf, context 2048\nPOST /v1/chat/completions\n"),
+            Greeting::Charsiu { model: "a, context b.gguf".into(), context: Some(2048) }
+        );
+        assert_eq!(
+            read_greeting("HTTP/1.1 200 OK\r\n\r\nOllama is running"),
+            Greeting::Other
+        );
+    }
 
     #[test]
     fn error_bodies() {

@@ -497,6 +497,14 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
     }
   }
 
+  if (backend.shared && settings.model && modelName(settings.model) !== modelName(backend.served || '')) {
+    notices.push(
+      <ChatbotAlert key="shared" variant="info" title={t('shared.title', { name: modelName(backend.served || '') })}>
+        <p>{t(win ? 'shared.bodyWin' : 'shared.bodyLinux')}</p>
+      </ChatbotAlert>,
+    );
+  }
+
   if (backend.state === 'starting' || backend.state === 'loading') {
     if (backend.npuProblem === 'busy') {
       notices.push(<ChatbotAlert key="busy" variant="warning" title={t('problem.npuBusy')}><p>{t(win ? 'problem.npuBusyWin' : 'problem.npuBusyLinux')}</p></ChatbotAlert>);
@@ -541,7 +549,7 @@ export function App({ settings, setSettings }: { settings: Settings; setSettings
 
   const installed = models?.installed ?? [];
   const selectedPath = settings.model || '';
-  const selectorLabel = modelName(selectedPath || served || models?.current || '') || t('bar.modelDefault');
+  const selectorLabel = modelName((backend.shared && served) || selectedPath || served || models?.current || '') || t('bar.modelDefault');
   const onSelectModel = (_e: ReactMouseEvent | undefined, value: string | number | undefined) => {
     if (value === '__manage') { setDialog('models'); return; }
     if (generating) return;
