@@ -16,7 +16,7 @@ use serde::Serialize;
 use std::collections::VecDeque;
 use std::io::Read;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
 const LOG_LINES: usize = 200;
@@ -55,6 +55,8 @@ struct Inner {
     log: VecDeque<String>,
     generation: u64,
     asked: Asked,
+    /// when the server was last started again after something ended it
+    revived: Option<Instant>,
 }
 
 /// What the page asked for, to start again with.
@@ -80,6 +82,7 @@ impl Default for Backend {
             log: VecDeque::new(),
             generation: 0,
             asked: Asked::default(),
+            revived: None,
         })))
     }
 }
@@ -268,6 +271,28 @@ impl Backend {
         }
     }
 
+    /// An update takes charsiu away for some seconds and puts a new one there.
+    fn revive(&self, gen: u64, app: &AppHandle) {
+        let charsiu = self.0.lock().unwrap().asked.charsiu.clone();
+        for i in 0..60 {
+            std::thread::sleep(Duration::from_secs(1));
+            if !self.is_now(gen) {
+                return;
+            }
+            let there = proc::charsiu_path(&charsiu).is_ok_and(|p| {
+                // npu\charsiu.ps1, or npu\bin\charsiu.cmd
+                p.ancestors()
+                    .skip(1)
+                    .take(2)
+                    .any(|d| d.join("charsiu_serve.exe").is_file())
+            });
+            if i >= 7 && there {
+                break;
+            }
+        }
+        self.again(gen, app);
+    }
+
     fn is_now(&self, gen: u64) -> bool {
         self.0.lock().unwrap().generation == gen
     }
@@ -375,6 +400,19 @@ impl Backend {
             return;
         }
         g.proc.take();
+        if was_ended(code.flatten()) && g.snap.port.is_some() && may_revive(g.revived) {
+            g.revived = Some(Instant::now());
+            push_log(
+                &mut g.log,
+                "something ended charsiu serve, as an update of Rockchip Tools does; starting it again".into(),
+            );
+            g.snap.state = "starting".into();
+            g.snap.port = None;
+            Self::emit(app, &g.snap);
+            drop(g);
+            self.revive(gen, app);
+            return;
+        }
         let tail: Vec<String> = g.log.iter().rev().take(6).rev().cloned().collect();
         let s = &mut g.snap;
         s.state = "failed".into();
@@ -457,6 +495,20 @@ pub fn apply(s: &mut Snapshot, ev: Line) -> Option<u16> {
     None
 }
 
+/// Windows: ended from outside, with the code that .NET's Kill gives. A crash
+/// has another one, and its message stays on the screen.
+fn was_ended(code: Option<i32>) -> bool {
+    cfg!(windows) && code == Some(-1)
+}
+
+/// Not again and again: what ends it each time has to be seen.
+fn may_revive(last: Option<Instant>) -> bool {
+    match last {
+        Some(t) => t.elapsed() > Duration::from_secs(120),
+        None => true,
+    }
+}
+
 /// A service answers for the app. Whether it uses the NPU it does not say.
 fn shared(s: &mut Snapshot, model: String, context: Option<u64>) {
     s.state = "ready".into();
@@ -507,6 +559,14 @@ mod tests {
         assert_eq!(s.state, "ready");
         assert_eq!(s.port, Some(51234));
         assert_eq!(s.staged, Some(113));
+    }
+
+    #[test]
+    fn it_is_started_again_once_in_two_minutes() {
+        assert!(may_revive(None));
+        assert!(!may_revive(Some(Instant::now())));
+        assert!(!was_ended(Some(0xC0000005u32 as i32)));
+        assert!(!was_ended(None));
     }
 
     #[test]
